@@ -22,7 +22,8 @@ variable "db_password" {
 }
 
 resource "cloudminator_secret" "db" {
-  name = "app-db"
+  name   = "app-db"
+  region = "eu-central-1"
   data = {
     username = "app"
     password = var.db_password
@@ -36,13 +37,13 @@ resource "cloudminator_secret" "db" {
 ### Required
 
 - `name` (String) Display name. Not unique.
+- `region` (String) Region that stores the secret. Changing it forces a new resource. Not every region stores secrets; the API rejects an unsupported one and lists the valid choices.
 
 ### Optional
 
 - `data` (Map of String, Sensitive) Secret key/value material.
 - `org` (String) Organization slug. Defaults to the provider's `org`. Changing it forces a new resource.
 - `project` (String) Project slug. Defaults to the provider's `project` (or `default`). Changing it forces a new resource.
-- `region` (String) Region of the vault holding the secret. Fixed for life.
 - `tags` (Map of String) Key/value tags. Used by attribute-based access control, so a change can be denied if the new tags fall outside the caller's scope.
 
 ### Read-Only

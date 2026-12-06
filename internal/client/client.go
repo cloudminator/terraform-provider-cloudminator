@@ -1,7 +1,6 @@
-// Package client is a small typed HTTP client for the Cloudminator platform API
-// (platformd). It knows the uniform resource envelope (ADR 0009), the
-// `POST …/{id}:{action}` action style, API-key bearer auth (ADR 0019) and the
-// async lifecycle (writes return 202; status.phase converges).
+// Package client is a small typed HTTP client for the Cloudminator API.
+// It knows the uniform resource envelope, the `POST …/{id}:{action}` action
+// style, API-key bearer auth and the async lifecycle (writes return 202; status.phase converges).
 package client
 
 import (
@@ -19,7 +18,7 @@ import (
 	"time"
 )
 
-// Client talks to one platformd endpoint with one API key.
+// Client talks to one API endpoint with one API key.
 type Client struct {
 	baseURL    string
 	apiKey     string

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// fakePlatform is an in-memory stand-in for platformd's uniform resource API,
+// fakePlatform is an in-memory stand-in for the uniform resource API,
 // just faithful enough for the provider's CRUD paths: async create
 // (Creating → Running on the next GET), :update / :resize / :start / :stop, and
 // async delete (Deleting → 404).
@@ -85,12 +85,19 @@ func (f *fakePlatform) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		observed := map[string]any{"simulated": true}
 		switch kind {
+		case "secrets":
+			if r, _ := spec["region"].(string); r == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "spec.region is required"})
+				return
+			}
+			spec["path"] = org + "/" + project + "/" + id
+			observed["version"] = 1
 		case "buckets":
 			if spec["region"] == nil {
 				spec["region"] = "eu-central-1"
 			}
-			observed["endpoint"] = "https://s3.example.test"
-			observed["s3Name"] = org + "-" + project + "-" + name
+			observed["endpoint"] = "https://s3.example.test/" + name
+			observed["s3Name"] = name
 		case "vms":
 			if spec["region"] == nil {
 				spec["region"] = "eu-central-1"

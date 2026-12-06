@@ -17,7 +17,7 @@ import (
 
 // vmUpdatable: name+tags via :update, size+disk_gb via :resize, running via
 // :start/:stop. Everything else forces replacement.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var vmUpdatable = updatable{"name": true, "tags": true, "size": true, "disk_gb": true, "running": true}
 
 var (

@@ -26,14 +26,18 @@ testacc:
 validate-examples:
 	scripts/validate-examples.sh terraform
 
-# Refresh the platform contract the schema test checks against, from a running
-# platform (CLOUDMINATOR_ENDPOINT) or a local file/URL (CONTRACT_SRC).
+# Refresh the API contract the schema test checks against, from a running API
+# (CLOUDMINATOR_ENDPOINT) or a local file/URL (CONTRACT_SRC). Only the schemas are
+# kept: the tests use nothing else.
 contract:
 	@src="$${CONTRACT_SRC:-$${CLOUDMINATOR_ENDPOINT:?set CLOUDMINATOR_ENDPOINT or CONTRACT_SRC}/v1/openapi.json}"; \
 	case "$$src" in \
 	  http://*|https://*) curl -fsSL "$$src" ;; \
 	  *) cat "$$src" ;; \
-	esac > internal/contract/openapi.public.json.tmp && \
+	esac > internal/contract/openapi.public.json.src && \
+	jq -S '{openapi, info: {title: .info.title, version: .info.version}, paths: {}, components: {schemas: .components.schemas}}' \
+	  internal/contract/openapi.public.json.src > internal/contract/openapi.public.json.tmp && \
+	rm internal/contract/openapi.public.json.src && \
 	mv internal/contract/openapi.public.json.tmp internal/contract/openapi.public.json && \
 	echo "updated internal/contract/openapi.public.json from $$src"; \
 	go test ./internal/provider/ -run Contract

@@ -57,7 +57,7 @@ resource "cloudminator_bucket" "b" {
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "project", "prod"),
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "region", "eu-central-1"),
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "phase", "Running"),
-					resource.TestCheckResourceAttr("cloudminator_bucket.b", "s3_name", "acme-prod-backups"),
+					resource.TestCheckResourceAttr("cloudminator_bucket.b", "s3_name", "backups"),
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "simulated", "true"),
 				),
 			},
@@ -151,6 +151,44 @@ resource "cloudminator_vm" "web" {
 				ImportStateIdFunc:       importID("cloudminator_vm.web"),
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"timeouts", "ip"},
+			},
+		},
+	})
+}
+
+func TestSecretLifecycle(t *testing.T) {
+	srv := newFakePlatform(t)
+	cfg := func(region, password string) string {
+		return providerBlock(srv.URL) + fmt.Sprintf(`
+resource "cloudminator_secret" "db" {
+  name   = "db"
+  %s
+  data   = { password = %q }
+}
+`, region, password)
+	}
+	expect := func(a plancheck.ResourceActionType) resource.ConfigPlanChecks {
+		return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("cloudminator_secret.db", a)}}
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// The region is required and has no default.
+				Config:      cfg("", "one"),
+				ExpectError: regexp.MustCompile(`argument "region" is required`),
+			},
+			{
+				Config: cfg(`region = "eu-central-1"`, "one"),
+				Check:  resource.TestCheckResourceAttr("cloudminator_secret.db", "region", "eu-central-1"),
+			},
+			{
+				Config:           cfg(`region = "eu-central-1"`, "two"),
+				ConfigPlanChecks: expect(plancheck.ResourceActionUpdate),
+			},
+			{
+				Config:           cfg(`region = "eu-north-1"`, "two"),
+				ConfigPlanChecks: expect(plancheck.ResourceActionDestroyBeforeCreate),
 			},
 		},
 	})

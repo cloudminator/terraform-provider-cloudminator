@@ -15,7 +15,7 @@ import (
 // ============================== VPC ==============================
 
 // vpcUpdatable: name+tags via :update.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var vpcUpdatable = updatable{"name": true, "tags": true}
 
 var (
@@ -180,7 +180,7 @@ func vpcToState(env client.Envelope[client.VPCSpec], m *vpcModel) {
 // ============================== Subnet ==============================
 
 // subnetUpdatable: name, tags, snat, dhcp via :update.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var subnetUpdatable = updatable{"name": true, "tags": true, "snat": true, "dhcp": true}
 
 var (
@@ -296,9 +296,8 @@ func (r *subnetResource) Create(ctx context.Context, req resource.CreateRequest,
 		resp.Diagnostics.AddError("Error waiting for subnet to become ready", err.Error())
 		return
 	}
-	// Workaround (ADR 0062 follow-up): platform SubnetService.Create ignores the
-	// requested snat/dhcp and always sets both true, so apply a requested false
-	// with :update once the subnet is Running, before saving state.
+	// The API creates every subnet with snat and dhcp enabled, so apply a
+	// requested false with :update once the subnet is Running, before saving state.
 	if env.Spec.SNAT != spec.SNAT || env.Spec.DHCP != spec.DHCP {
 		env, err = client.UpdateResource[client.SubnetSpec](ctx, r.client(), org, project, client.KindSubnets, id,
 			map[string]any{"snat": spec.SNAT, "dhcp": spec.DHCP})
@@ -386,7 +385,7 @@ func subnetToState(env client.Envelope[client.SubnetSpec], m *subnetModel) {
 // ============================== Firewall rule ==============================
 
 // firewallUpdatable: everything but subnet_id via :update.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var firewallUpdatable = updatable{"name": true, "tags": true, "protocol": true, "port": true, "source": true, "comment": true}
 
 var (

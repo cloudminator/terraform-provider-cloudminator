@@ -12,7 +12,7 @@ import (
 )
 
 // secretUpdatable: name, tags and data via :update (data writes a new version).
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var secretUpdatable = updatable{"name": true, "tags": true, "data": true}
 
 var (
@@ -63,8 +63,13 @@ func (r *secretResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Required:            true,
 				PlanModifiers:       u.str("name"),
 			},
-			"tags":   tagsAttr(u),
-			"region": optionalComputedString(u, "region", "Region of the vault holding the secret. Fixed for life."),
+			"tags": tagsAttr(u),
+			"region": schema.StringAttribute{
+				MarkdownDescription: "Region that stores the secret. Changing it forces a new resource. " +
+					"Not every region stores secrets; the API rejects an unsupported one and lists the valid choices.",
+				Required:      true,
+				PlanModifiers: u.str("region"),
+			},
 			"data": schema.MapAttribute{
 				MarkdownDescription: "Secret key/value material.",
 				ElementType:         types.StringType,

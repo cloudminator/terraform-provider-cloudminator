@@ -12,7 +12,7 @@ output "s3_endpoint" {
   value = cloudminator_bucket.backups.endpoint
 }
 
-# Address the bucket from S3 clients by s3_name, not name.
+# The name S3 clients use to address the bucket.
 output "s3_bucket" {
   value = cloudminator_bucket.backups.s3_name
 }
