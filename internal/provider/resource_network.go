@@ -239,11 +239,12 @@ func (r *subnetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"cidr":    optionalComputedString(u, "cidr", "IPv4 range within the VPC. Omit to allocate a /24."),
 			"gateway": optionalComputedString(u, "gateway", "Gateway address. Defaults to the first host of the range."),
 			"snat": schema.BoolAttribute{
-				MarkdownDescription: "Source-NAT outbound traffic. Defaults to `true`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(true),
-				PlanModifiers:       u.boolean("snat"),
+				MarkdownDescription: "Give VMs on the subnet outbound internet access through shared NAT. Defaults to `true`. " +
+					"`eu-west-1` does not support `false`: VMs there keep outbound access, so do not rely on it for isolation.",
+				Optional:      true,
+				Computed:      true,
+				Default:       booldefault.StaticBool(true),
+				PlanModifiers: u.boolean("snat"),
 			},
 			"dhcp": schema.BoolAttribute{
 				MarkdownDescription: "Serve DHCP on the subnet. Defaults to `true`.",

@@ -196,6 +196,8 @@ func (c *Client) DeleteSSHKey(ctx context.Context, org, id string) error {
 type Capabilities struct {
 	Compute bool `json:"compute"`
 	Storage bool `json:"storage"`
+	// Secrets is reported for regions only.
+	Secrets bool `json:"secrets"`
 }
 
 // Zone is one availability zone.

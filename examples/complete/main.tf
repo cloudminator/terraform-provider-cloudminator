@@ -29,7 +29,7 @@ resource "cloudminator_project" "app" {
 data "cloudminator_regions" "all" {}
 
 locals {
-  region  = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.compute][0]
+  region  = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.compute && r.capabilities.secrets][0]
   project = cloudminator_project.app.slug
 }
 

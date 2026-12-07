@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 	"time"
 
@@ -85,9 +86,12 @@ func TestAccNetworkAndSecret(t *testing.T) {
 			Config: `
 data "cloudminator_regions" "all" {}
 
+locals {
+  region = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.compute && r.capabilities.secrets][0]
+}
 resource "cloudminator_vpc" "v" {
   name   = "tfacc"
-  region = data.cloudminator_regions.all.regions[0].id
+  region = local.region
 }
 resource "cloudminator_subnet" "s" {
   name   = "tfacc"
@@ -102,7 +106,7 @@ resource "cloudminator_firewall" "https" {
 }
 resource "cloudminator_secret" "s" {
   name   = "tfacc"
-  region = data.cloudminator_regions.all.regions[0].id
+  region = local.region
   data   = { password = "not-a-real-secret" }
 }
 `,
@@ -112,5 +116,72 @@ resource "cloudminator_secret" "s" {
 				resource.TestCheckResourceAttrSet("cloudminator_secret.s", "path"),
 			),
 		}},
+	})
+}
+
+// TestAccVM boots a small VM with a fixed address, then renames it, grows its disk
+// and stops it in place, and imports it. It takes a few minutes on a real platform.
+func TestAccVM(t *testing.T) {
+	cfg := func(name string, disk int, running bool) string {
+		return fmt.Sprintf(`
+data "cloudminator_regions" "all" {}
+
+resource "cloudminator_vpc" "v" {
+  name   = "tfacc-vm"
+  region = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.compute][0]
+}
+resource "cloudminator_subnet" "s" {
+  name   = "tfacc-vm"
+  vpc_id = cloudminator_vpc.v.id
+}
+resource "cloudminator_vm" "vm" {
+  name      = %q
+  image     = "debian-13"
+  size      = "2c-4g"
+  disk_gb   = %d
+  running   = %t
+  subnet_id = cloudminator_subnet.s.id
+  fixed_ip  = cidrhost(cloudminator_subnet.s.cidr, 5)
+  tags      = { purpose = "tfacc" }
+}
+`, name, disk, running)
+	}
+	const vm = "cloudminator_vm.vm"
+	var id string
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("tfacc", 20, true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(vm, "phase", "Running"),
+					resource.TestCheckResourceAttrSet(vm, "private_ip"),
+					resource.TestMatchResourceAttr(vm, "fixed_ip", regexp.MustCompile(`^[0-9.]+\.5$`)),
+					resource.TestCheckResourceAttrWith(vm, "id", func(v string) error { id = v; return nil }),
+				),
+			},
+			{
+				Config: cfg("tfacc-renamed", 30, false),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(vm, "name", "tfacc-renamed"),
+					resource.TestCheckResourceAttr(vm, "disk_gb", "30"),
+					resource.TestCheckResourceAttr(vm, "phase", "Stopped"),
+					resource.TestCheckResourceAttrWith(vm, "id", func(v string) error {
+						if v != id {
+							return fmt.Errorf("the VM was replaced: id %s, was %s", v, id)
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				ResourceName:            vm,
+				ImportState:             true,
+				ImportStateIdFunc:       importID(vm),
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+		},
 	})
 }
