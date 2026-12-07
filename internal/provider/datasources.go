@@ -136,14 +136,14 @@ func NewFlavorsDataSource() datasource.DataSource { return &flavorsDataSource{} 
 type flavorsDataSource struct{ data *providerData }
 
 type flavorModel struct {
-	ID             types.String `tfsdk:"id"`
-	Label          types.String `tfsdk:"label"`
-	VCPUs          types.Int64  `tfsdk:"vcpus"`
-	MemMB          types.Int64  `tfsdk:"mem_mb"`
-	DiskGB         types.Int64  `tfsdk:"disk_gb"`
-	Size           types.String `tfsdk:"size"`
-	ComputeUnits   types.Int64  `tfsdk:"compute_units"`
-	PriceHourCents types.Int64  `tfsdk:"price_hour_cents"`
+	ID             types.String  `tfsdk:"id"`
+	Label          types.String  `tfsdk:"label"`
+	VCPUs          types.Int64   `tfsdk:"vcpus"`
+	MemMB          types.Int64   `tfsdk:"mem_mb"`
+	DiskGB         types.Int64   `tfsdk:"disk_gb"`
+	Size           types.String  `tfsdk:"size"`
+	ComputeUnits   types.Int64   `tfsdk:"compute_units"`
+	PriceHourCents types.Float64 `tfsdk:"price_hour_cents"`
 }
 
 type flavorsModel struct {
@@ -172,7 +172,7 @@ func (d *flavorsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 					"disk_gb":          schema.Int64Attribute{Computed: true, MarkdownDescription: "Default boot disk in GB."},
 					"size":             schema.StringAttribute{Computed: true, MarkdownDescription: "Value for `cloudminator_vm.size`, e.g. `2c-4g`."},
 					"compute_units":    schema.Int64Attribute{Computed: true, MarkdownDescription: "Billing weight."},
-					"price_hour_cents": schema.Int64Attribute{Computed: true, MarkdownDescription: "Hourly list price in euro cents."},
+					"price_hour_cents": schema.Float64Attribute{Computed: true, MarkdownDescription: "Hourly list price in euro cents. Can be a fraction."},
 				}},
 			},
 		},
@@ -190,7 +190,7 @@ func (d *flavorsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 		out.Flavors = append(out.Flavors, flavorModel{
 			ID: types.StringValue(f.ID), Label: types.StringValue(f.Label), VCPUs: types.Int64Value(f.VCPUs),
 			MemMB: types.Int64Value(f.MemMB), DiskGB: types.Int64Value(f.DiskGB), Size: types.StringValue(f.Size),
-			ComputeUnits: types.Int64Value(f.ComputeUnits), PriceHourCents: types.Int64Value(f.PriceHourCents),
+			ComputeUnits: types.Int64Value(f.ComputeUnits), PriceHourCents: types.Float64Value(f.PriceHourCents),
 		})
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &out)...)

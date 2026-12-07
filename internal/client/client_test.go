@@ -101,6 +101,15 @@ func TestConflictThatPassesIsRetried(t *testing.T) {
 	}
 }
 
+func TestFlavorPriceCanBeAFraction(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"flavors":[{"id":"cm.small","priceHourCents":2.75}]}`)
+	})
+	if f, err := c.ListFlavors(context.Background()); err != nil || f[0].PriceHourCents != 2.75 {
+		t.Fatalf("flavors=%v err=%v", f, err)
+	}
+}
+
 func TestPlainPostIsNotRetried(t *testing.T) {
 	calls := 0
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {

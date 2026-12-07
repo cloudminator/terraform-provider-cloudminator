@@ -41,6 +41,6 @@ Read-Only:
 - `id` (String) Flavor id, e.g. `cm.small`.
 - `label` (String) Display label.
 - `mem_mb` (Number) Memory in MB.
-- `price_hour_cents` (Number) Hourly list price in euro cents.
+- `price_hour_cents` (Number) Hourly list price in euro cents. Can be a fraction.
 - `size` (String) Value for `cloudminator_vm.size`, e.g. `2c-4g`.
 - `vcpus` (Number) vCPUs.

@@ -230,14 +230,14 @@ func (c *Client) ListRegions(ctx context.Context) ([]Region, error) {
 
 // Flavor is a VM instance type.
 type Flavor struct {
-	ID             string `json:"id"`
-	Label          string `json:"label"`
-	VCPUs          int64  `json:"vcpus"`
-	MemMB          int64  `json:"memMB"`
-	DiskGB         int64  `json:"diskGB"`
-	Size           string `json:"size"`
-	ComputeUnits   int64  `json:"computeUnits"`
-	PriceHourCents int64  `json:"priceHourCents"`
+	ID             string  `json:"id"`
+	Label          string  `json:"label"`
+	VCPUs          int64   `json:"vcpus"`
+	MemMB          int64   `json:"memMB"`
+	DiskGB         int64   `json:"diskGB"`
+	Size           string  `json:"size"`
+	ComputeUnits   int64   `json:"computeUnits"`
+	PriceHourCents float64 `json:"priceHourCents"`
 }
 
 // ListFlavors returns the VM instance types.
