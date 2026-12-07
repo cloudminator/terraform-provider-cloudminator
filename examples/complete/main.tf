@@ -88,6 +88,6 @@ resource "cloudminator_secret" "s3" {
   }
 }
 
-output "web_address" {
-  value = cloudminator_vm.web.address
+output "web_private_ip" {
+  value = cloudminator_vm.web.private_ip
 }

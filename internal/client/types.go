@@ -18,21 +18,18 @@ type BucketSpec struct {
 	MaxObjects   int64  `json:"maxObjects,omitempty"`
 }
 
-// VMSpec is the configurable part of a VM's spec. Gateway and SubnetCIDR are
-// resolved by the server.
+// VMSpec is the configurable part of a VM's spec.
 type VMSpec struct {
-	Image      string   `json:"image"`
-	Size       string   `json:"size"`
-	Region     string   `json:"region,omitempty"`
-	Zone       string   `json:"zone,omitempty"`
-	DiskGB     int64    `json:"diskGB,omitempty"`
-	SSHKeys    []string `json:"sshKeys,omitempty"`
-	User       string   `json:"user,omitempty"`
-	UserData   string   `json:"userData,omitempty"`
-	SubnetID   string   `json:"subnetId,omitempty"`
-	IP         string   `json:"ip,omitempty"`
-	Gateway    string   `json:"gateway,omitempty"`
-	SubnetCIDR string   `json:"subnetCidr,omitempty"`
+	Image    string   `json:"image"`
+	Size     string   `json:"size"`
+	Region   string   `json:"region,omitempty"`
+	Zone     string   `json:"zone,omitempty"`
+	DiskGB   int64    `json:"diskGB,omitempty"`
+	SSHKeys  []string `json:"sshKeys,omitempty"`
+	User     string   `json:"user,omitempty"`
+	UserData string   `json:"userData,omitempty"`
+	SubnetID string   `json:"subnetId,omitempty"`
+	IP       string   `json:"ip,omitempty"`
 }
 
 // VPCSpec is a VPC's spec.
@@ -218,7 +215,7 @@ type Region struct {
 	Simulated    bool         `json:"simulated,omitempty"`
 }
 
-// ListRegions returns the fleet-derived region catalog.
+// ListRegions returns the region catalog.
 func (c *Client) ListRegions(ctx context.Context) ([]Region, error) {
 	var out struct {
 		Regions []Region `json:"regions"`
@@ -272,8 +269,7 @@ func (c *Client) ListImages(ctx context.Context, region string) (ImageList, erro
 	return out, err
 }
 
-// PlanLimits is pricing.Limits. The platform struct has no json tags, so the
-// keys are the Go field names.
+// PlanLimits holds a plan's entitlements. The API capitalizes these keys.
 type PlanLimits struct {
 	Resources map[string]int64 `json:"Resources"`
 	Aggregate map[string]int64 `json:"Aggregate"`

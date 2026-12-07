@@ -46,11 +46,6 @@ Buckets are identified by their name. All other resources get a server-assigned 
 Import ids are `org/project/id` for project-scoped resources and `org/id` for
 organization-scoped ones (`cloudminator_project`, `cloudminator_ssh_key`).
 
-## Simulated backends
-
-On non-production platforms some backends may be simulated. Resources and data sources
-expose a `simulated` attribute that is `true` when nothing real exists behind them.
-
 ## Example Usage
 
 ```terraform

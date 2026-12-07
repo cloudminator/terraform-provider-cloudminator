@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -27,17 +28,16 @@ func NewSecretResource() resource.Resource { return &secretResource{} }
 type secretResource struct{ base }
 
 type secretModel struct {
-	ID        types.String `tfsdk:"id"`
-	Org       types.String `tfsdk:"org"`
-	Project   types.String `tfsdk:"project"`
-	Name      types.String `tfsdk:"name"`
-	Tags      types.Map    `tfsdk:"tags"`
-	Region    types.String `tfsdk:"region"`
-	Data      types.Map    `tfsdk:"data"`
-	Path      types.String `tfsdk:"path"`
-	Version   types.Int64  `tfsdk:"version"`
-	Phase     types.String `tfsdk:"phase"`
-	Simulated types.Bool   `tfsdk:"simulated"`
+	ID      types.String `tfsdk:"id"`
+	Org     types.String `tfsdk:"org"`
+	Project types.String `tfsdk:"project"`
+	Name    types.String `tfsdk:"name"`
+	Tags    types.Map    `tfsdk:"tags"`
+	Region  types.String `tfsdk:"region"`
+	Data    types.Map    `tfsdk:"data"`
+	Path    types.String `tfsdk:"path"`
+	Version types.Int64  `tfsdk:"version"`
+	Phase   types.String `tfsdk:"phase"`
 }
 
 func (r *secretResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -82,8 +82,7 @@ func (r *secretResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				MarkdownDescription: "Current version of the material.",
 				Computed:            true,
 			},
-			"phase":     phaseAttr(),
-			"simulated": simulatedAttr(),
+			"phase": phaseAttr(),
 		},
 	}
 }
@@ -111,6 +110,7 @@ func (r *secretResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	secretToState(env, &plan)
+	warnSimulated(fmt.Sprintf("secret %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -130,6 +130,7 @@ func (r *secretResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	secretToState(env, &state)
+	warnSimulated(fmt.Sprintf("secret %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -153,6 +154,7 @@ func (r *secretResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	secretToState(env, &plan)
+	warnSimulated(fmt.Sprintf("secret %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -201,7 +203,6 @@ func secretToState(env client.Envelope[client.SecretSpec], m *secretModel) {
 	m.Path = types.StringValue(env.Spec.Path)
 	m.Version = types.Int64Value(env.Status.ObservedInt("version"))
 	m.Phase = types.StringValue(env.Status.Phase)
-	m.Simulated = types.BoolValue(env.Status.ObservedBool("simulated"))
 	if m.Data.IsUnknown() {
 		m.Data = types.MapNull(types.StringType)
 	}

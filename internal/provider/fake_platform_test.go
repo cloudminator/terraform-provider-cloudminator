@@ -105,10 +105,12 @@ func (f *fakePlatform) serve(w http.ResponseWriter, r *http.Request) {
 			if spec["diskGB"] == nil {
 				spec["diskGB"] = 20
 			}
-			if ip, ok := spec["ip"].(string); ok && ip != "" && !strings.Contains(ip, "/") {
-				spec["ip"] = ip + "/24"
+			observed["address"] = "10.0.0.15"
+			if ip, _ := spec["ip"].(string); ip != "" {
+				bare, _, _ := strings.Cut(ip, "/")
+				spec["ip"] = bare + "/24"
+				observed["address"] = bare
 			}
-			observed["address"] = "10.0.0.5"
 		}
 		env := map[string]any{
 			"metadata": map[string]any{

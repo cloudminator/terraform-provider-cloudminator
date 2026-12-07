@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -25,7 +26,6 @@ type capabilitiesModel struct {
 type zoneModel struct {
 	ID           types.String      `tfsdk:"id"`
 	Capabilities capabilitiesModel `tfsdk:"capabilities"`
-	Simulated    types.Bool        `tfsdk:"simulated"`
 }
 
 type regionModel struct {
@@ -34,7 +34,6 @@ type regionModel struct {
 	Location     types.String      `tfsdk:"location"`
 	Zones        []zoneModel       `tfsdk:"zones"`
 	Capabilities capabilitiesModel `tfsdk:"capabilities"`
-	Simulated    types.Bool        `tfsdk:"simulated"`
 }
 
 type regionsModel struct {
@@ -62,7 +61,7 @@ func (d *regionsDataSource) Configure(_ context.Context, req datasource.Configur
 
 func (d *regionsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Regions and zones currently offered (derived from the registered fleet).",
+		MarkdownDescription: "Regions and zones currently offered.",
 		Attributes: map[string]schema.Attribute{
 			"regions": schema.ListNestedAttribute{
 				Computed: true,
@@ -75,11 +74,9 @@ func (d *regionsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 						NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 							"id":           schema.StringAttribute{Computed: true, MarkdownDescription: "Zone id, e.g. `eu-central-1a`."},
 							"capabilities": capabilitiesSchema(),
-							"simulated":    schema.BoolAttribute{Computed: true, MarkdownDescription: "No real backend behind this zone."},
 						}},
 					},
 					"capabilities": capabilitiesSchema(),
-					"simulated":    schema.BoolAttribute{Computed: true, MarkdownDescription: "No real backend behind this region."},
 				}},
 			},
 		},
@@ -98,12 +95,13 @@ func (d *regionsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 	}
 	out := regionsModel{Regions: []regionModel{}}
 	for _, r := range regions {
+		warnSimulated(fmt.Sprintf("region %q", r.ID), r.Simulated, &resp.Diagnostics)
 		m := regionModel{
 			ID: types.StringValue(r.ID), Name: types.StringValue(r.Name), Location: types.StringValue(r.Location),
-			Capabilities: caps(r.Capabilities), Simulated: types.BoolValue(r.Simulated), Zones: []zoneModel{},
+			Capabilities: caps(r.Capabilities), Zones: []zoneModel{},
 		}
 		for _, z := range r.Zones {
-			m.Zones = append(m.Zones, zoneModel{ID: types.StringValue(z.ID), Capabilities: caps(z.Capabilities), Simulated: types.BoolValue(z.Simulated)})
+			m.Zones = append(m.Zones, zoneModel{ID: types.StringValue(z.ID), Capabilities: caps(z.Capabilities)})
 		}
 		out.Regions = append(out.Regions, m)
 	}
@@ -191,9 +189,8 @@ type imageModel struct {
 }
 
 type imagesModel struct {
-	Region    types.String `tfsdk:"region"`
-	Images    []imageModel `tfsdk:"images"`
-	Simulated types.Bool   `tfsdk:"simulated"`
+	Region types.String `tfsdk:"region"`
+	Images []imageModel `tfsdk:"images"`
 }
 
 func (d *imagesDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -216,7 +213,6 @@ func (d *imagesDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 					"label": schema.StringAttribute{Computed: true, MarkdownDescription: "Display label."},
 				}},
 			},
-			"simulated": schema.BoolAttribute{Computed: true, MarkdownDescription: "No real hypervisor behind the list."},
 		},
 	}
 }
@@ -236,7 +232,7 @@ func (d *imagesDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	for _, i := range list.Images {
 		cfg.Images = append(cfg.Images, imageModel{ID: types.StringValue(i.ID), Label: types.StringValue(i.Label)})
 	}
-	cfg.Simulated = types.BoolValue(list.Simulated)
+	warnSimulated("the image list", list.Simulated, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &cfg)...)
 }
 

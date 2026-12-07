@@ -51,7 +51,6 @@ resource "cloudminator_secret" "db" {
 - `id` (String) Server-assigned secret id (`secret-…`).
 - `path` (String) Vault path assigned by the platform.
 - `phase` (String) Lifecycle phase reported by the platform (`Running`, `Stopped`, …).
-- `simulated` (Boolean) True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.
 - `version` (Number) Current version of the material.
 
 ## Import

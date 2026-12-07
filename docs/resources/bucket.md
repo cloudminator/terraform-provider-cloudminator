@@ -58,7 +58,6 @@ output "s3_bucket" {
 - `id` (String) Bucket id (equal to `name`).
 - `phase` (String) Lifecycle phase reported by the platform (`Running`, `Stopped`, …).
 - `s3_name` (String) The name S3 clients use to address this bucket, as reported by the API (equal to `name`).
-- `simulated` (Boolean) True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.
 
 <a id="nestedblock--timeouts"></a>
 ### Nested Schema for `timeouts`

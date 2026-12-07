@@ -233,6 +233,8 @@ func tfAttrName(jsonName string) string {
 		return "ssh_keys"
 	case "userData":
 		return "user_data"
+	case "ip":
+		return "fixed_ip"
 	case "cloneFromId":
 		return "clone_from_id"
 	}
