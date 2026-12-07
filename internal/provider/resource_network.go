@@ -241,10 +241,10 @@ func (r *subnetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"snat": schema.BoolAttribute{
 				MarkdownDescription: "Give VMs on the subnet outbound internet access through shared NAT. Defaults to `true`. " +
 					"`eu-west-1` does not support `false`: VMs there keep outbound access, so do not rely on it for isolation.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(true),
-				PlanModifiers:       u.boolean("snat"),
+				Optional:      true,
+				Computed:      true,
+				Default:       booldefault.StaticBool(true),
+				PlanModifiers: u.boolean("snat"),
 			},
 			"dhcp": schema.BoolAttribute{
 				MarkdownDescription: "Serve DHCP on the subnet. Defaults to `true`.",
