@@ -23,17 +23,23 @@ type capabilitiesModel struct {
 	Storage types.Bool `tfsdk:"storage"`
 }
 
+type regionCapabilitiesModel struct {
+	Compute types.Bool `tfsdk:"compute"`
+	Storage types.Bool `tfsdk:"storage"`
+	Secrets types.Bool `tfsdk:"secrets"`
+}
+
 type zoneModel struct {
 	ID           types.String      `tfsdk:"id"`
 	Capabilities capabilitiesModel `tfsdk:"capabilities"`
 }
 
 type regionModel struct {
-	ID           types.String      `tfsdk:"id"`
-	Name         types.String      `tfsdk:"name"`
-	Location     types.String      `tfsdk:"location"`
-	Zones        []zoneModel       `tfsdk:"zones"`
-	Capabilities capabilitiesModel `tfsdk:"capabilities"`
+	ID           types.String            `tfsdk:"id"`
+	Name         types.String            `tfsdk:"name"`
+	Location     types.String            `tfsdk:"location"`
+	Zones        []zoneModel             `tfsdk:"zones"`
+	Capabilities regionCapabilitiesModel `tfsdk:"capabilities"`
 }
 
 type regionsModel struct {
@@ -49,6 +55,13 @@ func capabilitiesSchema() schema.SingleNestedAttribute {
 			"storage": schema.BoolAttribute{Computed: true, MarkdownDescription: "Buckets can be placed here."},
 		},
 	}
+}
+
+// regionCapabilitiesSchema adds what is offered per region rather than per zone.
+func regionCapabilitiesSchema() schema.SingleNestedAttribute {
+	s := capabilitiesSchema()
+	s.Attributes["secrets"] = schema.BoolAttribute{Computed: true, MarkdownDescription: "Secrets can be stored here."}
+	return s
 }
 
 func (d *regionsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -76,7 +89,7 @@ func (d *regionsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 							"capabilities": capabilitiesSchema(),
 						}},
 					},
-					"capabilities": capabilitiesSchema(),
+					"capabilities": regionCapabilitiesSchema(),
 				}},
 			},
 		},
@@ -98,7 +111,11 @@ func (d *regionsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 		warnSimulated(fmt.Sprintf("region %q", r.ID), r.Simulated, &resp.Diagnostics)
 		m := regionModel{
 			ID: types.StringValue(r.ID), Name: types.StringValue(r.Name), Location: types.StringValue(r.Location),
-			Capabilities: caps(r.Capabilities), Zones: []zoneModel{},
+			Capabilities: regionCapabilitiesModel{
+				Compute: types.BoolValue(r.Capabilities.Compute), Storage: types.BoolValue(r.Capabilities.Storage),
+				Secrets: types.BoolValue(r.Capabilities.Secrets),
+			},
+			Zones: []zoneModel{},
 		}
 		for _, z := range r.Zones {
 			m.Zones = append(m.Zones, zoneModel{ID: types.StringValue(z.ID), Capabilities: caps(z.Capabilities)})

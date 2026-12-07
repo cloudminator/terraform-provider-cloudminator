@@ -37,7 +37,7 @@ resource "cloudminator_secret" "db" {
 ### Required
 
 - `name` (String) Display name. Not unique.
-- `region` (String) Region that stores the secret. Changing it forces a new resource. Not every region stores secrets; the API rejects an unsupported one and lists the valid choices.
+- `region` (String) Region that stores the secret. Changing it forces a new resource. Not every region stores secrets: see `capabilities.secrets` in the `cloudminator_regions` data source.
 
 ### Optional
 

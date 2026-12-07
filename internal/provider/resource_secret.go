@@ -66,7 +66,7 @@ func (r *secretResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"tags": tagsAttr(u),
 			"region": schema.StringAttribute{
 				MarkdownDescription: "Region that stores the secret. Changing it forces a new resource. " +
-					"Not every region stores secrets; the API rejects an unsupported one and lists the valid choices.",
+					"Not every region stores secrets: see `capabilities.secrets` in the `cloudminator_regions` data source.",
 				Required:      true,
 				PlanModifiers: u.str("region"),
 			},

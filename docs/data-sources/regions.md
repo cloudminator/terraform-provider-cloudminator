@@ -44,6 +44,7 @@ Read-Only:
 Read-Only:
 
 - `compute` (Boolean) VMs can be placed here.
+- `secrets` (Boolean) Secrets can be stored here.
 - `storage` (Boolean) Buckets can be placed here.
 
 
