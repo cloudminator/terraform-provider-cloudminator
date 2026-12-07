@@ -127,6 +127,355 @@
         },
         "type": "object"
       },
+      "ContainerCreate": {
+        "properties": {
+          "name": {
+            "description": "Display label. Mutable and non-unique, except for buckets, where it is the id and cannot change.",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ContainerSpec"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "spec"
+        ],
+        "type": "object"
+      },
+      "ContainerResource": {
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ContainerSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "type": "object"
+      },
+      "ContainerSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "x-cm-updatable": true
+          },
+          "health": {
+            "additionalProperties": false,
+            "properties": {
+              "initialDelaySeconds": {
+                "type": "integer"
+              },
+              "path": {
+                "type": "string"
+              },
+              "periodSeconds": {
+                "type": "integer"
+              },
+              "port": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "image": {
+            "type": "string",
+            "x-cm-updatable": true
+          },
+          "ports": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "containerPort": {
+                  "type": "integer"
+                },
+                "protocol": {
+                  "enum": [
+                    "TCP",
+                    "UDP"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "containerPort"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "region": {
+            "type": "string",
+            "x-cm-server-default": true
+          },
+          "registry": {
+            "additionalProperties": false,
+            "properties": {
+              "secret": {
+                "type": "string"
+              },
+              "server": {
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "x-cm-updatable": true
+          },
+          "replicas": {
+            "type": "integer",
+            "x-cm-server-default": true
+          },
+          "resources": {
+            "additionalProperties": false,
+            "properties": {
+              "cpu": {
+                "type": "string"
+              },
+              "memory": {
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "x-cm-updatable": true
+          },
+          "restartedAt": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "secretEnv": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "secret": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "secret"
+              ],
+              "type": "object"
+            },
+            "type": "array",
+            "x-cm-updatable": true
+          },
+          "volumes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "mountPath": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "secret": {
+                  "type": "string"
+                },
+                "sizeGi": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mountPath",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array",
+            "x-cm-updatable": true
+          },
+          "zone": {
+            "type": "string",
+            "x-cm-server-default": true
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "type": "object"
+      },
+      "ContainerUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+            "type": "string",
+            "x-cm-fixed": true
+          },
+          "spec": {
+            "additionalProperties": false,
+            "properties": {
+              "env": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "health": {
+                "additionalProperties": false,
+                "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+                "properties": {
+                  "initialDelaySeconds": {
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "periodSeconds": {
+                    "type": "integer"
+                  },
+                  "port": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object",
+                "x-cm-fixed": true
+              },
+              "image": {
+                "type": "string"
+              },
+              "ports": {
+                "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "containerPort": {
+                      "type": "integer"
+                    },
+                    "protocol": {
+                      "enum": [
+                        "TCP",
+                        "UDP"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "containerPort"
+                  ],
+                  "type": "object"
+                },
+                "type": "array",
+                "x-cm-fixed": true
+              },
+              "region": {
+                "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+                "type": "string",
+                "x-cm-fixed": true
+              },
+              "registry": {
+                "additionalProperties": false,
+                "properties": {
+                  "secret": {
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "replicas": {
+                "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+                "type": "integer",
+                "x-cm-fixed": true
+              },
+              "resources": {
+                "additionalProperties": false,
+                "properties": {
+                  "cpu": {
+                    "type": "string"
+                  },
+                  "memory": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "secretEnv": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "secret"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "volumes": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "mountPath": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "secret": {
+                      "type": "string"
+                    },
+                    "sizeGi": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "mountPath",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "zone": {
+                "description": "Accepted only as an unchanged echo of the current value; a change is refused (400).",
+                "type": "string",
+                "x-cm-fixed": true
+              }
+            },
+            "type": "object"
+          },
+          "tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "Error": {
         "properties": {
           "error": {
@@ -704,6 +1053,10 @@
             "type": "string",
             "x-cm-server-default": true
           },
+          "defaultFor": {
+            "readOnly": true,
+            "type": "string"
+          },
           "dhcp": {
             "type": "boolean",
             "x-cm-server-default": true,
@@ -836,7 +1189,8 @@
             "type": "string"
           },
           "subnetId": {
-            "type": "string"
+            "type": "string",
+            "x-cm-server-default": true
           },
           "user": {
             "type": "string"
@@ -913,6 +1267,10 @@
           "cidr": {
             "type": "string",
             "x-cm-server-default": true
+          },
+          "defaultFor": {
+            "readOnly": true,
+            "type": "string"
           },
           "region": {
             "type": "string"

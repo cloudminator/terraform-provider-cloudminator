@@ -116,7 +116,7 @@ var contractCases = []contractCase{
 }
 
 // excludedKinds are contract kinds the provider deliberately does not offer yet.
-var excludedKinds = map[string]bool{"Publicendpoint": true}
+var excludedKinds = map[string]bool{"Container": true, "Publicendpoint": true}
 
 // --- contract loading ---
 

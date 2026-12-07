@@ -4,11 +4,14 @@ page_title: "cloudminator_vm Resource - cloudminator"
 subcategory: ""
 description: |-
   A virtual machine. name, tags, size, a larger disk_gb and running change in place; everything else (including shrinking the disk) replaces the VM.
+  A VM without subnet_id goes on its project's default network. Terraform does not manage that network: it stays when the VM is destroyed, and is removed with the project.
 ---
 
 # cloudminator_vm (Resource)
 
 A virtual machine. `name`, `tags`, `size`, a larger `disk_gb` and `running` change in place; everything else (including shrinking the disk) replaces the VM.
+
+A VM without `subnet_id` goes on its project's default network. Terraform does not manage that network: it stays when the VM is destroyed, and is removed with the project.
 
 ## Example Usage
 
@@ -50,13 +53,13 @@ resource "cloudminator_vm" "web" {
 ### Optional
 
 - `disk_gb` (Number) Boot disk size in GB. Growing it is in place; shrinking it replaces the VM.
-- `fixed_ip` (String) Private IPv4 address to give the VM, e.g. `10.0.0.5`. It must be inside the subnet and outside its DHCP pool (`.2`–`.9` are free). Omit it to get an address from DHCP; `private_ip` is the resulting address either way.
+- `fixed_ip` (String) Private IPv4 address to give the VM, e.g. `10.0.0.5`. Needs `subnet_id`. It must be a free address inside the subnet and, when the subnet has DHCP, outside its DHCP pool (`.2`–`.9` of a /24 are free). Omit it to get an address from DHCP; on a subnet with `dhcp = false` it is required. `private_ip` is the resulting address either way.
 - `org` (String) Organization slug. Defaults to the provider's `org`. Changing it forces a new resource.
 - `project` (String) Project slug. Defaults to the provider's `project` (or `default`). Changing it forces a new resource.
-- `region` (String) Region id. Defaults to the platform's first region, or the subnet's region when `subnet_id` is set.
+- `region` (String) Region id. Defaults to the subnet's region when `subnet_id` is set, and must not differ from it; otherwise to the platform's first region.
 - `running` (Boolean) Desired power state. Defaults to `true`.
 - `ssh_keys` (List of String) SSH public keys (authorized_keys lines) installed by cloud-init.
-- `subnet_id` (String) Place the VM on this tenant subnet (`cloudminator_subnet.id`).
+- `subnet_id` (String) Subnet to put the VM on (`cloudminator_subnet.id`). Omit it to use the project's default network in the VM's region, which the platform creates when it is first needed; the attribute then holds that subnet's id. Removing the argument later leaves the VM where it is until something else replaces it.
 - `tags` (Map of String) Key/value tags. Used by attribute-based access control, so a change can be denied if the new tags fall outside the caller's scope.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `user` (String) Cloud-init login user.

@@ -3,9 +3,11 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -22,9 +24,10 @@ import (
 var vmUpdatable = updatable{"name": true, "tags": true, "size": true, "disk_gb": true, "running": true}
 
 var (
-	_ resource.Resource                = &vmResource{}
-	_ resource.ResourceWithConfigure   = &vmResource{}
-	_ resource.ResourceWithImportState = &vmResource{}
+	_ resource.Resource                   = &vmResource{}
+	_ resource.ResourceWithConfigure      = &vmResource{}
+	_ resource.ResourceWithImportState    = &vmResource{}
+	_ resource.ResourceWithValidateConfig = &vmResource{}
 )
 
 // NewVMResource is the cloudminator_vm factory.
@@ -66,7 +69,9 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 	u := vmUpdatable
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A virtual machine. `name`, `tags`, `size`, a larger `disk_gb` and `running` change in place; " +
-			"everything else (including shrinking the disk) replaces the VM.",
+			"everything else (including shrinking the disk) replaces the VM.\n\n" +
+			"A VM without `subnet_id` goes on its project's default network. Terraform does not manage that network: " +
+			"it stays when the VM is destroyed, and is removed with the project.",
 		Attributes: map[string]schema.Attribute{
 			"id":      idAttr("Server-assigned VM id (`vm-…`)."),
 			"org":     orgAttr(),
@@ -97,7 +102,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 					int64planmodifier.RequiresReplaceIf(diskShrinks, "Shrinking a disk replaces the VM.", "Shrinking a disk replaces the VM."),
 				),
 			},
-			"region": optionalComputedString(u, "region", "Region id. Defaults to the platform's first region, or the subnet's region when `subnet_id` is set."),
+			"region": optionalComputedString(u, "region", "Region id. Defaults to the subnet's region when `subnet_id` is set, and must not differ from it; otherwise to the platform's first region."),
 			"zone":   optionalComputedString(u, "zone", "Zone id within the region. Empty lets the platform choose."),
 			"ssh_keys": schema.ListAttribute{
 				MarkdownDescription: "SSH public keys (authorized_keys lines) installed by cloud-init.",
@@ -116,12 +121,12 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Sensitive:           true,
 				PlanModifiers:       u.str("user_data"),
 			},
-			"subnet_id": schema.StringAttribute{
-				MarkdownDescription: "Place the VM on this tenant subnet (`cloudminator_subnet.id`).",
-				Optional:            true,
-				PlanModifiers:       u.str("subnet_id"),
-			},
-			"fixed_ip": optionalComputedString(u, "fixed_ip", "Private IPv4 address to give the VM, e.g. `10.0.0.5`. It must be inside the subnet and outside its DHCP pool (`.2`–`.9` are free). Omit it to get an address from DHCP; `private_ip` is the resulting address either way."),
+			"subnet_id": optionalComputedString(u, "subnet_id", "Subnet to put the VM on (`cloudminator_subnet.id`). "+
+				"Omit it to use the project's default network in the VM's region, which the platform creates when it is first needed; "+
+				"the attribute then holds that subnet's id. Removing the argument later leaves the VM where it is until something else replaces it."),
+			"fixed_ip": optionalComputedString(u, "fixed_ip", "Private IPv4 address to give the VM, e.g. `10.0.0.5`. Needs `subnet_id`. "+
+				"It must be a free address inside the subnet and, when the subnet has DHCP, outside its DHCP pool (`.2`–`.9` of a /24 are free). "+
+				"Omit it to get an address from DHCP; on a subnet with `dhcp = false` it is required. `private_ip` is the resulting address either way."),
 			"running": schema.BoolAttribute{
 				MarkdownDescription: "Desired power state. Defaults to `true`.",
 				Optional:            true,
@@ -135,6 +140,30 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 		Blocks: map[string]schema.Block{
 			"timeouts": timeouts.Block(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
 		},
+	}
+}
+
+func (r *vmResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var cfg vmModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !cfg.SubnetID.IsNull() && !cfg.SubnetID.IsUnknown() && cfg.SubnetID.ValueString() == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("subnet_id"), "Empty subnet_id",
+			"Omit subnet_id, or set it to null, to use the project's default network.")
+	}
+	ip := cfg.FixedIP.ValueString() // "" when null or unknown
+	if ip == "" {
+		return
+	}
+	if cfg.SubnetID.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("fixed_ip"), "fixed_ip needs subnet_id",
+			"A fixed address is one inside a subnet you choose. Set subnet_id as well, or omit fixed_ip to get an address from DHCP.")
+	}
+	if a, err := netip.ParseAddr(ip); err != nil || !a.Is4() {
+		resp.Diagnostics.AddAttributeError(path.Root("fixed_ip"), "Invalid fixed_ip",
+			fmt.Sprintf("%q is not an IPv4 address such as 10.0.0.5, without a prefix length.", ip))
 	}
 }
 
@@ -319,7 +348,7 @@ func (r *vmResource) ImportState(ctx context.Context, req resource.ImportStateRe
 }
 
 // toState copies the server envelope into the model. Write-only / user-shaped
-// inputs (user_data, ssh_keys, fixed_ip) keep the configured value when the server's
+// inputs (user_data, ssh_keys) keep the configured value when the server's
 // form is equivalent.
 func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpec], m *vmModel) {
 	s := env.Spec
@@ -335,7 +364,7 @@ func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpe
 	m.Zone = types.StringValue(s.Zone)
 	m.User = optString(s.User)
 	m.SubnetID = optString(s.SubnetID)
-	m.FixedIP = fixedIPFromAPI(s.IP, m.FixedIP)
+	m.FixedIP = types.StringValue(bareIP(s.IP))
 	if m.SSHKeys.IsNull() || m.SSHKeys.IsUnknown() {
 		if len(s.SSHKeys) > 0 {
 			m.SSHKeys, _ = types.ListValueFrom(context.Background(), types.StringType, s.SSHKeys)
@@ -351,12 +380,9 @@ func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpe
 	m.Phase = types.StringValue(env.Status.Phase)
 }
 
-// fixedIPFromAPI returns the bare address: the API stores it with the subnet's
-// prefix length ("10.0.0.5/24"). A value configured in that form is kept.
-func fixedIPFromAPI(server string, prior types.String) types.String {
-	if prior.ValueString() == server {
-		return types.StringValue(server)
-	}
-	addr, _, _ := strings.Cut(server, "/")
-	return types.StringValue(addr)
+// bareIP cuts the prefix length off an address: the API stores a fixed IP with that of
+// its subnet ("10.0.0.5/24").
+func bareIP(s string) string {
+	addr, _, _ := strings.Cut(s, "/")
+	return addr
 }
