@@ -27,6 +27,7 @@ var (
 	_ resource.Resource                   = &vmResource{}
 	_ resource.ResourceWithConfigure      = &vmResource{}
 	_ resource.ResourceWithImportState    = &vmResource{}
+	_ resource.ResourceWithModifyPlan     = &vmResource{}
 	_ resource.ResourceWithValidateConfig = &vmResource{}
 )
 

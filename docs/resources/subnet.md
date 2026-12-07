@@ -35,11 +35,11 @@ resource "cloudminator_subnet" "app" {
 ### Optional
 
 - `cidr` (String) IPv4 range within the VPC. Omit to allocate a /24.
-- `dhcp` (Boolean) Serve DHCP on the subnet. Defaults to `true`.
-- `gateway` (String) Gateway address. Defaults to the first host of the range.
+- `dhcp` (Boolean) Serve DHCP on the subnet. Defaults to `true`, which needs a /28 or larger. With `false`, every VM on the subnet needs a `fixed_ip`. It can't be turned off while a VM gets its address from DHCP, nor on while a VM has a fixed address in the DHCP pool (`.10`–`.250` of a /24).
+- `gateway` (String) Gateway address: a host address inside the range and, with DHCP on, outside the DHCP pool. Defaults to the first host of the range.
 - `org` (String) Organization slug. Defaults to the provider's `org`. Changing it forces a new resource.
 - `project` (String) Project slug. Defaults to the provider's `project` (or `default`). Changing it forces a new resource.
-- `snat` (Boolean) Give VMs on the subnet outbound internet access through shared NAT. Defaults to `true`. `eu-west-1` does not support `false`: VMs there keep outbound access, so do not rely on it for isolation.
+- `snat` (Boolean) Give VMs on the subnet outbound internet access through shared NAT. Defaults to `true`. `false` is only possible in regions whose `subnet_snat` capability is true (see `cloudminator_regions`).
 - `tags` (Map of String) Key/value tags. Used by attribute-based access control, so a change can be denied if the new tags fall outside the caller's scope.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
