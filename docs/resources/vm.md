@@ -50,7 +50,7 @@ resource "cloudminator_vm" "web" {
 ### Optional
 
 - `disk_gb` (Number) Boot disk size in GB. Growing it is in place; shrinking it replaces the VM.
-- `ip` (String) Fixed IPv4 address within `subnet_id`, outside the DHCP pool (e.g. `.2`–`.9`). Omit for DHCP.
+- `fixed_ip` (String) Private IPv4 address to give the VM, e.g. `10.0.0.5`. It must be inside the subnet and outside its DHCP pool (`.2`–`.9` are free). Omit it to get an address from DHCP; `private_ip` is the resulting address either way.
 - `org` (String) Organization slug. Defaults to the provider's `org`. Changing it forces a new resource.
 - `project` (String) Project slug. Defaults to the provider's `project` (or `default`). Changing it forces a new resource.
 - `region` (String) Region id. Defaults to the platform's first region, or the subnet's region when `subnet_id` is set.
@@ -65,11 +65,9 @@ resource "cloudminator_vm" "web" {
 
 ### Read-Only
 
-- `address` (String) Address the platform reports for the VM.
-- `gateway` (String) Subnet gateway resolved for a VM on a subnet.
 - `id` (String) Server-assigned VM id (`vm-…`).
 - `phase` (String) Lifecycle phase reported by the platform (`Running`, `Stopped`, …).
-- `simulated` (Boolean) True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.
+- `private_ip` (String) The VM's private IPv4 address.
 
 <a id="nestedblock--timeouts"></a>
 ### Nested Schema for `timeouts`

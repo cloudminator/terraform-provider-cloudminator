@@ -3,12 +3,12 @@
 page_title: "cloudminator_regions Data Source - cloudminator"
 subcategory: ""
 description: |-
-  Regions and zones currently offered (derived from the registered fleet).
+  Regions and zones currently offered.
 ---
 
 # cloudminator_regions (Data Source)
 
-Regions and zones currently offered (derived from the registered fleet).
+Regions and zones currently offered.
 
 ## Example Usage
 
@@ -36,7 +36,6 @@ Read-Only:
 - `id` (String) Region id, e.g. `eu-central-1`.
 - `location` (String) Physical location.
 - `name` (String) Display name.
-- `simulated` (Boolean) No real backend behind this region.
 - `zones` (Attributes List) (see [below for nested schema](#nestedatt--regions--zones))
 
 <a id="nestedatt--regions--capabilities"></a>
@@ -55,7 +54,6 @@ Read-Only:
 
 - `capabilities` (Attributes) What can be hosted here. (see [below for nested schema](#nestedatt--regions--zones--capabilities))
 - `id` (String) Zone id, e.g. `eu-central-1a`.
-- `simulated` (Boolean) No real backend behind this zone.
 
 <a id="nestedatt--regions--zones--capabilities"></a>
 ### Nested Schema for `regions.zones.capabilities`

@@ -53,7 +53,6 @@ output "secret_access_key" {
 - `access_key_id` (String) S3 access key id.
 - `id` (String) The access key id.
 - `secret_access_key` (String, Sensitive) S3 secret access key (only known for keys created by Terraform).
-- `simulated` (Boolean) True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.
 
 ## Import
 

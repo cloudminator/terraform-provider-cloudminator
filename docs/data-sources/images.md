@@ -32,7 +32,6 @@ output "image_ids" {
 ### Read-Only
 
 - `images` (Attributes List) (see [below for nested schema](#nestedatt--images))
-- `simulated` (Boolean) No real hypervisor behind the list.
 
 <a id="nestedatt--images"></a>
 ### Nested Schema for `images`

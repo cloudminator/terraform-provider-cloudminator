@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -14,7 +15,7 @@ import (
 
 // bucketUpdatable: tags, quota_bytes and max_objects via :update. The name,
 // placement and storage class are fixed for the bucket's life.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows;
+// Extend this set when the API's :update accepts more fields;
 // Update sends whichever updatable attribute changed.
 var bucketUpdatable = updatable{"tags": true, "quota_bytes": true, "max_objects": true}
 
@@ -43,7 +44,6 @@ type bucketModel struct {
 	Endpoint     types.String   `tfsdk:"endpoint"`
 	S3Name       types.String   `tfsdk:"s3_name"`
 	Phase        types.String   `tfsdk:"phase"`
-	Simulated    types.Bool     `tfsdk:"simulated"`
 	Timeouts     timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -65,7 +65,7 @@ func (r *bucketResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"org":     orgAttr(),
 			"project": projectAttr(),
 			"name": schema.StringAttribute{
-				MarkdownDescription: "Bucket name; also its id. Use `s3_name` when addressing the bucket from an S3 client.",
+				MarkdownDescription: "Bucket name; also its id and the name S3 clients use.",
 				Required:            true,
 				PlanModifiers:       u.str("name"),
 			},
@@ -85,10 +85,9 @@ func (r *bucketResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				Computed:            true,
 				PlanModifiers:       u.int64("max_objects", int64planmodifier.UseStateForUnknown()),
 			},
-			"endpoint":  computedString("S3 endpoint URL."),
-			"s3_name":   computedString("The name an S3 client must use to address this bucket (org/project-qualified)."),
-			"phase":     phaseAttr(),
-			"simulated": simulatedAttr(),
+			"endpoint": computedString("S3 URL of the bucket, including its name."),
+			"s3_name":  computedString("The name S3 clients use to address this bucket, as reported by the API (equal to `name`)."),
+			"phase":    phaseAttr(),
 		},
 		Blocks: map[string]schema.Block{
 			"timeouts": timeouts.Block(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
@@ -136,6 +135,7 @@ func (r *bucketResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	bucketToState(env, &plan)
+	warnSimulated(fmt.Sprintf("bucket %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -155,6 +155,7 @@ func (r *bucketResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	bucketToState(env, &state)
+	warnSimulated(fmt.Sprintf("bucket %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -201,6 +202,7 @@ func (r *bucketResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	bucketToState(env, &plan)
+	warnSimulated(fmt.Sprintf("bucket %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -244,5 +246,4 @@ func bucketToState(env client.Envelope[client.BucketSpec], m *bucketModel) {
 	m.Endpoint = types.StringValue(env.Status.ObservedString("endpoint"))
 	m.S3Name = types.StringValue(env.Status.ObservedString("s3Name"))
 	m.Phase = types.StringValue(env.Status.Phase)
-	m.Simulated = types.BoolValue(env.Status.ObservedBool("simulated"))
 }

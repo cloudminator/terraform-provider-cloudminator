@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Phases of status.phase (platform internal/resource).
+// Phases of status.phase.
 const (
 	PhasePending  = "Pending"
 	PhaseCreating = "Creating"

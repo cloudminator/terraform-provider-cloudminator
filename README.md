@@ -40,31 +40,39 @@ stack is in [`examples/complete`](examples/complete/main.tf).
 Data sources: `cloudminator_regions`, `cloudminator_flavors`, `cloudminator_images`,
 `cloudminator_plans`.
 
-Clusters, managed databases and containers are not offered yet: the platform does not
-offer what has no real backend behind it (platform ADR 0058). Fields the platform stores
-but does not act on (bucket `versioning`/`website_host`, VPC `zone_type`, subnet `zone`,
-secret `engine`) are deliberately left out.
+Clusters, managed databases and containers are not supported yet. Neither are the bucket
+`versioning`/`website_host`, VPC `zone_type`, subnet `zone` and secret `engine` fields.
 
-## How it fits the platform
+## Endpoint
 
-The provider talks to the platform's uniform resource API (platform ADR 0009) and is
-specified in platform ADR 0062:
+The provider uses `https://api.cloudminator.com` unless you override it with the `endpoint`
+argument or the `CLOUDMINATOR_ENDPOINT` environment variable (the argument wins):
+
+```hcl
+provider "cloudminator" {
+  endpoint = "https://api.example.com"
+}
+```
+
+## How it works
+
+The provider talks to the Cloudminator resource API:
 
 - create: `POST /v1/orgs/{org}/projects/{project}/{kind}` with a fresh `Idempotency-Key`,
   then poll `status.phase` until `Running`;
 - update: `POST …/{id}:update` (plus `:resize`, `:start`, `:stop` for VMs);
 - delete: `DELETE …/{id}`, then poll until `404`.
 
-`internal/contract/openapi.public.json` is a copy of the platform's public contract
+`internal/contract/openapi.public.json` holds the schemas from the public API contract
 (`GET /v1/openapi.json`). `TestSchemasMatchContract` checks every resource schema against
-it — required/computed/sensitive flags and which fields change in place. Refresh it with:
+it — required/computed/sensitive flags and which fields change in place. Refresh it with (needs `jq`):
 
 ```shell
 make contract                                  # from $CLOUDMINATOR_ENDPOINT/v1/openapi.json
-make contract CONTRACT_SRC=../cloudminator-com-platform/docs/openapi.public.json
+make contract CONTRACT_SRC=path/to/openapi.json  # from a file or URL
 ```
 
-When the platform makes a field updatable the test fails until the field is added to the
+When the API makes a field updatable the test fails until the field is added to the
 resource's `…Updatable` set — that is the whole change.
 
 ## Development

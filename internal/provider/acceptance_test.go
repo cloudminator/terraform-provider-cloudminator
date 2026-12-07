@@ -101,8 +101,9 @@ resource "cloudminator_firewall" "https" {
   port      = "443"
 }
 resource "cloudminator_secret" "s" {
-  name = "tfacc"
-  data = { password = "not-a-real-secret" }
+  name   = "tfacc"
+  region = data.cloudminator_regions.all.regions[0].id
+  data   = { password = "not-a-real-secret" }
 }
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(

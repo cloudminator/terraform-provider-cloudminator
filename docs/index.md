@@ -20,11 +20,18 @@ export CLOUDMINATOR_API_KEY="cm_…"
 export CLOUDMINATOR_ORG="acme"
 ```
 
-The provider talks to `https://api.cloudminator.com` by default; set `CLOUDMINATOR_ENDPOINT`
-(or the `endpoint` argument) to target another environment.
-
 The key acts with the role and scope it was created with; a plan fails with a `403`
 for anything outside it.
+
+API keys expire 90 days after creation unless you choose another lifetime. For unattended
+runs such as CI, rotate the key before it expires; the previous secret keeps working for
+24 hours after a rotation.
+
+## Endpoint
+
+The provider talks to `https://api.cloudminator.com` by default. To use another API
+endpoint, set the `endpoint` argument or the `CLOUDMINATOR_ENDPOINT` environment variable.
+The argument wins when both are set.
 
 ## Organizations and projects
 
@@ -39,11 +46,6 @@ Buckets are identified by their name. All other resources get a server-assigned 
 Import ids are `org/project/id` for project-scoped resources and `org/id` for
 organization-scoped ones (`cloudminator_project`, `cloudminator_ssh_key`).
 
-## Simulated backends
-
-On non-production platforms some backends may be simulated. Resources and data sources
-expose a `simulated` attribute that is `true` when nothing real exists behind them.
-
 ## Example Usage
 
 ```terraform
@@ -57,10 +59,12 @@ terraform {
 
 # Credentials are best supplied through the environment:
 #   CLOUDMINATOR_API_KEY, CLOUDMINATOR_ORG, CLOUDMINATOR_PROJECT
-# endpoint defaults to https://api.cloudminator.com (override with CLOUDMINATOR_ENDPOINT).
 provider "cloudminator" {
   org     = "acme"
   project = "default"
+
+  # Optional: defaults to https://api.cloudminator.com. CLOUDMINATOR_ENDPOINT also works.
+  # endpoint = "https://api.example.com"
 }
 ```
 

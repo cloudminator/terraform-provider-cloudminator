@@ -85,7 +85,7 @@ func configureDataSource(req datasource.ConfigureRequest, resp *datasource.Confi
 	return d
 }
 
-// --- the in-place vs replace seam (ADR 0062) ---
+// --- the in-place vs replace seam ---
 //
 // Each resource declares the set of attributes the platform can change in place
 // (via `POST …/{id}:update` or a dedicated action). Every other configurable
@@ -165,11 +165,12 @@ func phaseAttr() schema.StringAttribute {
 	}
 }
 
-func simulatedAttr() schema.BoolAttribute {
-	return schema.BoolAttribute{
-		MarkdownDescription: "True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.",
-		Computed:            true,
-		PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+// warnSimulated warns when the API marks something as simulated. Development
+// platforms do this; nothing real exists behind such a resource.
+func warnSimulated(what string, simulated bool, diags *diag.Diagnostics) {
+	if simulated {
+		diags.AddWarning("Simulated Cloudminator resource",
+			"The API reports "+what+" as simulated: this endpoint is a development platform and nothing real exists behind it.")
 	}
 }
 

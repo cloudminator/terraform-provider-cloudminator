@@ -6,46 +6,39 @@ import (
 	"time"
 )
 
-// Spec types mirror the platform's Go structs (cloudminator-com-platform
-// internal/{buckets,vms,networking,secrets}). Field names are the JSON keys.
+// Spec types mirror the <Kind>Spec schemas in internal/contract/openapi.public.json.
+// Fields the API does not act on yet are left out.
 
-// BucketSpec mirrors buckets.Spec.
+// BucketSpec is a bucket's spec.
 type BucketSpec struct {
 	Region       string `json:"region,omitempty"`
 	Zone         string `json:"zone,omitempty"`
 	StorageClass string `json:"storageClass,omitempty"`
 	QuotaBytes   int64  `json:"quotaBytes,omitempty"`
 	MaxObjects   int64  `json:"maxObjects,omitempty"`
-	// versioning and websiteHost exist on the platform but are inert (never
-	// applied by the storage backend), so the provider does not offer them
-	// (ADR 0058).
 }
 
-// VMSpec mirrors the customer-settable part of vms.Spec. Bridge/Gateway/
-// SubnetCIDR are server-resolved and the clone fields are action-only.
+// VMSpec is the configurable part of a VM's spec.
 type VMSpec struct {
-	Image      string   `json:"image"`
-	Size       string   `json:"size"`
-	Region     string   `json:"region,omitempty"`
-	Zone       string   `json:"zone,omitempty"`
-	DiskGB     int64    `json:"diskGB,omitempty"`
-	SSHKeys    []string `json:"sshKeys,omitempty"`
-	User       string   `json:"user,omitempty"`
-	UserData   string   `json:"userData,omitempty"`
-	SubnetID   string   `json:"subnetId,omitempty"`
-	IP         string   `json:"ip,omitempty"`
-	Gateway    string   `json:"gateway,omitempty"`
-	SubnetCIDR string   `json:"subnetCidr,omitempty"`
+	Image    string   `json:"image"`
+	Size     string   `json:"size"`
+	Region   string   `json:"region,omitempty"`
+	Zone     string   `json:"zone,omitempty"`
+	DiskGB   int64    `json:"diskGB,omitempty"`
+	SSHKeys  []string `json:"sshKeys,omitempty"`
+	User     string   `json:"user,omitempty"`
+	UserData string   `json:"userData,omitempty"`
+	SubnetID string   `json:"subnetId,omitempty"`
+	IP       string   `json:"ip,omitempty"`
 }
 
-// VPCSpec mirrors networking.VPCSpec.
+// VPCSpec is a VPC's spec.
 type VPCSpec struct {
 	CIDR   string `json:"cidr,omitempty"`
 	Region string `json:"region"`
-	// zoneType is stored but inert on the platform; not offered (ADR 0058).
 }
 
-// SubnetSpec mirrors networking.SubnetSpec.
+// SubnetSpec is a subnet's spec.
 type SubnetSpec struct {
 	VPCID   string `json:"vpcId"`
 	CIDR    string `json:"cidr,omitempty"`
@@ -54,7 +47,7 @@ type SubnetSpec struct {
 	DHCP    bool   `json:"dhcp"`
 }
 
-// FirewallSpec mirrors networking.FirewallRuleSpec.
+// FirewallSpec is a firewall rule's spec.
 type FirewallSpec struct {
 	SubnetID string `json:"subnetId"`
 	Protocol string `json:"protocol,omitempty"`
@@ -63,11 +56,10 @@ type FirewallSpec struct {
 	Comment  string `json:"comment,omitempty"`
 }
 
-// SecretSpec mirrors secrets.Spec. Path is server-assigned.
+// SecretSpec is a secret's spec. Path is server-assigned.
 type SecretSpec struct {
 	Path   string `json:"path,omitempty"`
 	Region string `json:"region,omitempty"`
-	// engine is stored but inert on the platform; not offered (ADR 0058).
 }
 
 // SecretCreateRequest adds the write-only material to the generic create body.
@@ -223,7 +215,7 @@ type Region struct {
 	Simulated    bool         `json:"simulated,omitempty"`
 }
 
-// ListRegions returns the fleet-derived region catalog.
+// ListRegions returns the region catalog.
 func (c *Client) ListRegions(ctx context.Context) ([]Region, error) {
 	var out struct {
 		Regions []Region `json:"regions"`
@@ -277,8 +269,7 @@ func (c *Client) ListImages(ctx context.Context, region string) (ImageList, erro
 	return out, err
 }
 
-// PlanLimits is pricing.Limits. The platform struct has no json tags, so the
-// keys are the Go field names.
+// PlanLimits holds a plan's entitlements. The API capitalizes these keys.
 type PlanLimits struct {
 	Resources map[string]int64 `json:"Resources"`
 	Aggregate map[string]int64 `json:"Aggregate"`

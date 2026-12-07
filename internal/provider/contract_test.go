@@ -17,7 +17,7 @@ import (
 // refreshed with `make contract`):
 //
 //   - every non-readOnly contract field is an attribute (unless listed as
-//     deliberately omitted because the platform does not act on it, ADR 0058);
+//     deliberately omitted because the API does not act on it yet);
 //   - Required ⇔ contract `required`;
 //   - Computed ⇔ `readOnly` / `x-cm-server-default` (or a provider-side default);
 //   - in place ⇔ `x-cm-updatable` / present in <Kind>Update and not `x-cm-fixed`
@@ -96,7 +96,7 @@ type contractCase struct {
 	kind    string
 	factory func() resource.Resource
 	// omitted: contract fields the provider deliberately does not offer because
-	// the platform stores but never acts on them (ADR 0058).
+	// the API does not act on them yet.
 	omitted map[string]bool
 	// viaAction: attributes changed in place through a dedicated action rather
 	// than :update.
@@ -114,6 +114,9 @@ var contractCases = []contractCase{
 		viaAction: map[string]bool{"size": true, "disk_gb": true}},
 	{kind: "Vpc", factory: NewVPCResource, omitted: map[string]bool{"zoneType": true}},
 }
+
+// excludedKinds are contract kinds the provider deliberately does not offer yet.
+var excludedKinds = map[string]bool{"Publicendpoint": true}
 
 // --- contract loading ---
 
@@ -230,6 +233,8 @@ func tfAttrName(jsonName string) string {
 		return "ssh_keys"
 	case "userData":
 		return "user_data"
+	case "ip":
+		return "fixed_ip"
 	case "cloneFromId":
 		return "clone_from_id"
 	}
@@ -251,6 +256,9 @@ func tfAttrName(jsonName string) string {
 func TestContractCasesCoverEnvelopeKinds(t *testing.T) {
 	doc := loadContract(t)
 	have := map[string]bool{}
+	for k := range excludedKinds {
+		have[k] = true
+	}
 	for _, c := range contractCases {
 		have[c.kind] = true
 	}

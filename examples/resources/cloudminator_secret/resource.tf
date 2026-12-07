@@ -4,7 +4,8 @@ variable "db_password" {
 }
 
 resource "cloudminator_secret" "db" {
-  name = "app-db"
+  name   = "app-db"
+  region = "eu-central-1"
   data = {
     username = "app"
     password = var.db_password

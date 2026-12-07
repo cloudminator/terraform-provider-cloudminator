@@ -57,8 +57,7 @@ resource "cloudminator_bucket" "b" {
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "project", "prod"),
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "region", "eu-central-1"),
 					resource.TestCheckResourceAttr("cloudminator_bucket.b", "phase", "Running"),
-					resource.TestCheckResourceAttr("cloudminator_bucket.b", "s3_name", "acme-prod-backups"),
-					resource.TestCheckResourceAttr("cloudminator_bucket.b", "simulated", "true"),
+					resource.TestCheckResourceAttr("cloudminator_bucket.b", "s3_name", "backups"),
 				),
 			},
 			{
@@ -107,7 +106,7 @@ resource "cloudminator_vm" "web" {
   size    = %q
   disk_gb = %d
   running = %t
-  ip      = "10.0.0.7"
+  fixed_ip = "10.0.0.7"
 }
 `, name, size, disk, running)
 	}
@@ -119,9 +118,9 @@ resource "cloudminator_vm" "web" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestMatchResourceAttr("cloudminator_vm.web", "id", regexp.MustCompile(`^vm-[0-9a-f]{24}$`)),
 					resource.TestCheckResourceAttr("cloudminator_vm.web", "phase", "Running"),
-					resource.TestCheckResourceAttr("cloudminator_vm.web", "address", "10.0.0.5"),
-					// The platform stores "10.0.0.7/24"; the configured bare address is kept.
-					resource.TestCheckResourceAttr("cloudminator_vm.web", "ip", "10.0.0.7"),
+					resource.TestCheckResourceAttr("cloudminator_vm.web", "private_ip", "10.0.0.7"),
+					// The API stores "10.0.0.7/24"; state keeps the bare address.
+					resource.TestCheckResourceAttr("cloudminator_vm.web", "fixed_ip", "10.0.0.7"),
 				),
 			},
 			{
@@ -150,7 +149,45 @@ resource "cloudminator_vm" "web" {
 				ImportState:             true,
 				ImportStateIdFunc:       importID("cloudminator_vm.web"),
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"timeouts", "ip"},
+				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+		},
+	})
+}
+
+func TestSecretLifecycle(t *testing.T) {
+	srv := newFakePlatform(t)
+	cfg := func(region, password string) string {
+		return providerBlock(srv.URL) + fmt.Sprintf(`
+resource "cloudminator_secret" "db" {
+  name   = "db"
+  %s
+  data   = { password = %q }
+}
+`, region, password)
+	}
+	expect := func(a plancheck.ResourceActionType) resource.ConfigPlanChecks {
+		return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("cloudminator_secret.db", a)}}
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// The region is required and has no default.
+				Config:      cfg("", "one"),
+				ExpectError: regexp.MustCompile(`argument "region" is required`),
+			},
+			{
+				Config: cfg(`region = "eu-central-1"`, "one"),
+				Check:  resource.TestCheckResourceAttr("cloudminator_secret.db", "region", "eu-central-1"),
+			},
+			{
+				Config:           cfg(`region = "eu-central-1"`, "two"),
+				ConfigPlanChecks: expect(plancheck.ResourceActionUpdate),
+			},
+			{
+				Config:           cfg(`region = "eu-north-1"`, "two"),
+				ConfigPlanChecks: expect(plancheck.ResourceActionDestroyBeforeCreate),
 			},
 		},
 	})

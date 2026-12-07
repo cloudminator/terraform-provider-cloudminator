@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -283,7 +284,6 @@ type bucketKeyModel struct {
 	Name            types.String `tfsdk:"name"`
 	AccessKeyID     types.String `tfsdk:"access_key_id"`
 	SecretAccessKey types.String `tfsdk:"secret_access_key"`
-	Simulated       types.Bool   `tfsdk:"simulated"`
 }
 
 func (r *bucketKeyResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -321,7 +321,6 @@ func (r *bucketKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Sensitive:           true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"simulated": simulatedAttr(),
 		},
 	}
 }
@@ -344,7 +343,7 @@ func (r *bucketKeyResource) Create(ctx context.Context, req resource.CreateReque
 	plan.AccessKeyID = types.StringValue(k.AccessKeyID)
 	plan.SecretAccessKey = types.StringValue(k.SecretAccessKey)
 	plan.Name = types.StringValue(k.Name)
-	plan.Simulated = types.BoolValue(k.Simulated)
+	warnSimulated(fmt.Sprintf("bucket key %q", k.AccessKeyID), k.Simulated, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -367,7 +366,7 @@ func (r *bucketKeyResource) Read(ctx context.Context, req resource.ReadRequest, 
 		if k.AccessKeyID == state.ID.ValueString() {
 			state.AccessKeyID = types.StringValue(k.AccessKeyID)
 			state.Name = types.StringValue(k.Name)
-			state.Simulated = types.BoolValue(k.Simulated)
+			warnSimulated(fmt.Sprintf("bucket key %q", k.AccessKeyID), k.Simulated, &resp.Diagnostics)
 			if state.SecretAccessKey.IsUnknown() {
 				state.SecretAccessKey = types.StringNull()
 			}

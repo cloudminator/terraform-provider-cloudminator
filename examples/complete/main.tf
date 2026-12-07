@@ -81,12 +81,13 @@ resource "cloudminator_bucket_key" "app" {
 resource "cloudminator_secret" "s3" {
   project = local.project
   name    = "app-s3"
+  region  = local.region
   data = {
     access_key_id     = cloudminator_bucket_key.app.access_key_id
     secret_access_key = cloudminator_bucket_key.app.secret_access_key
   }
 }
 
-output "web_address" {
-  value = cloudminator_vm.web.address
+output "web_private_ip" {
+  value = cloudminator_vm.web.private_ip
 }

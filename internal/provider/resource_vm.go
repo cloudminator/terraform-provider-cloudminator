@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -17,7 +18,7 @@ import (
 
 // vmUpdatable: name+tags via :update, size+disk_gb via :resize, running via
 // :start/:stop. Everything else forces replacement.
-// TODO(ADR 0062): flip further fields here as the platform's :update grows.
+// Extend this set when the API's :update accepts more fields.
 var vmUpdatable = updatable{"name": true, "tags": true, "size": true, "disk_gb": true, "running": true}
 
 var (
@@ -46,12 +47,10 @@ type vmModel struct {
 	User      types.String   `tfsdk:"user"`
 	UserData  types.String   `tfsdk:"user_data"`
 	SubnetID  types.String   `tfsdk:"subnet_id"`
-	IP        types.String   `tfsdk:"ip"`
+	FixedIP   types.String   `tfsdk:"fixed_ip"`
 	Running   types.Bool     `tfsdk:"running"`
-	Address   types.String   `tfsdk:"address"`
-	Gateway   types.String   `tfsdk:"gateway"`
+	PrivateIP types.String   `tfsdk:"private_ip"`
 	Phase     types.String   `tfsdk:"phase"`
-	Simulated types.Bool     `tfsdk:"simulated"`
 	Timeouts  timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -122,7 +121,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				PlanModifiers:       u.str("subnet_id"),
 			},
-			"ip": optionalComputedString(u, "ip", "Fixed IPv4 address within `subnet_id`, outside the DHCP pool (e.g. `.2`–`.9`). Omit for DHCP."),
+			"fixed_ip": optionalComputedString(u, "fixed_ip", "Private IPv4 address to give the VM, e.g. `10.0.0.5`. It must be inside the subnet and outside its DHCP pool (`.2`–`.9` are free). Omit it to get an address from DHCP; `private_ip` is the resulting address either way."),
 			"running": schema.BoolAttribute{
 				MarkdownDescription: "Desired power state. Defaults to `true`.",
 				Optional:            true,
@@ -130,10 +129,8 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Default:             booldefault.StaticBool(true),
 				PlanModifiers:       u.boolean("running"),
 			},
-			"address":   computedString("Address the platform reports for the VM."),
-			"gateway":   computedString("Subnet gateway resolved for a VM on a subnet."),
-			"phase":     phaseAttr(),
-			"simulated": simulatedAttr(),
+			"private_ip": computedString("The VM's private IPv4 address."),
+			"phase":      phaseAttr(),
 		},
 		Blocks: map[string]schema.Block{
 			"timeouts": timeouts.Block(ctx, timeouts.Opts{Create: true, Update: true, Delete: true}),
@@ -171,7 +168,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		User:     plan.User.ValueString(),
 		UserData: plan.UserData.ValueString(),
 		SubnetID: plan.SubnetID.ValueString(),
-		IP:       plan.IP.ValueString(),
+		IP:       plan.FixedIP.ValueString(),
 	}
 	if !plan.SSHKeys.IsNull() && !plan.SSHKeys.IsUnknown() {
 		resp.Diagnostics.Append(plan.SSHKeys.ElementsAs(ctx, &spec.SSHKeys, false)...)
@@ -207,6 +204,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		}
 	}
 	r.toState(ctx, env, &plan)
+	warnSimulated(fmt.Sprintf("VM %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -226,6 +224,7 @@ func (r *vmResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 		return
 	}
 	r.toState(ctx, env, &state)
+	warnSimulated(fmt.Sprintf("VM %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -290,6 +289,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	}
 	plan.ID, plan.Org, plan.Project = state.ID, state.Org, state.Project
 	r.toState(ctx, env, &plan)
+	warnSimulated(fmt.Sprintf("VM %q", env.Metadata.ID), env.Status.ObservedBool("simulated"), &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -319,7 +319,7 @@ func (r *vmResource) ImportState(ctx context.Context, req resource.ImportStateRe
 }
 
 // toState copies the server envelope into the model. Write-only / user-shaped
-// inputs (user_data, ssh_keys, ip) keep the configured value when the server's
+// inputs (user_data, ssh_keys, fixed_ip) keep the configured value when the server's
 // form is equivalent.
 func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpec], m *vmModel) {
 	s := env.Spec
@@ -335,7 +335,7 @@ func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpe
 	m.Zone = types.StringValue(s.Zone)
 	m.User = optString(s.User)
 	m.SubnetID = optString(s.SubnetID)
-	m.IP = ipFromAPI(s.IP, m.IP)
+	m.FixedIP = fixedIPFromAPI(s.IP, m.FixedIP)
 	if m.SSHKeys.IsNull() || m.SSHKeys.IsUnknown() {
 		if len(s.SSHKeys) > 0 {
 			m.SSHKeys, _ = types.ListValueFrom(context.Background(), types.StringType, s.SSHKeys)
@@ -347,23 +347,16 @@ func (r *vmResource) toState(_ context.Context, env client.Envelope[client.VMSpe
 		m.UserData = optString(s.UserData)
 	}
 	m.Running = types.BoolValue(env.Status.Phase != client.PhaseStopped)
-	m.Address = types.StringValue(env.Status.ObservedString("address"))
-	m.Gateway = types.StringValue(s.Gateway)
+	m.PrivateIP = types.StringValue(env.Status.ObservedString("address"))
 	m.Phase = types.StringValue(env.Status.Phase)
-	m.Simulated = types.BoolValue(env.Status.ObservedBool("simulated"))
 }
 
-// ipFromAPI keeps a configured bare address when the server stored it in CIDR
-// form ("10.0.0.5" vs "10.0.0.5/24").
-func ipFromAPI(server string, prior types.String) types.String {
-	if server == "" {
-		return types.StringValue("")
+// fixedIPFromAPI returns the bare address: the API stores it with the subnet's
+// prefix length ("10.0.0.5/24"). A value configured in that form is kept.
+func fixedIPFromAPI(server string, prior types.String) types.String {
+	if prior.ValueString() == server {
+		return types.StringValue(server)
 	}
-	if !prior.IsNull() && !prior.IsUnknown() {
-		p := prior.ValueString()
-		if p == server || (!strings.Contains(p, "/") && strings.HasPrefix(server, p+"/")) {
-			return prior
-		}
-	}
-	return types.StringValue(server)
+	addr, _, _ := strings.Cut(server, "/")
+	return types.StringValue(addr)
 }

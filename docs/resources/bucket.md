@@ -27,7 +27,7 @@ output "s3_endpoint" {
   value = cloudminator_bucket.backups.endpoint
 }
 
-# Address the bucket from S3 clients by s3_name, not name.
+# The name S3 clients use to address the bucket.
 output "s3_bucket" {
   value = cloudminator_bucket.backups.s3_name
 }
@@ -38,7 +38,7 @@ output "s3_bucket" {
 
 ### Required
 
-- `name` (String) Bucket name; also its id. Use `s3_name` when addressing the bucket from an S3 client.
+- `name` (String) Bucket name; also its id and the name S3 clients use.
 
 ### Optional
 
@@ -54,11 +54,10 @@ output "s3_bucket" {
 
 ### Read-Only
 
-- `endpoint` (String) S3 endpoint URL.
+- `endpoint` (String) S3 URL of the bucket, including its name.
 - `id` (String) Bucket id (equal to `name`).
 - `phase` (String) Lifecycle phase reported by the platform (`Running`, `Stopped`, …).
-- `s3_name` (String) The name an S3 client must use to address this bucket (org/project-qualified).
-- `simulated` (Boolean) True when the platform served this from a simulated (non-production) backend: nothing real exists behind it.
+- `s3_name` (String) The name S3 clients use to address this bucket, as reported by the API (equal to `name`).
 
 <a id="nestedblock--timeouts"></a>
 ### Nested Schema for `timeouts`
