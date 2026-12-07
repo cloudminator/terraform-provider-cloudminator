@@ -46,6 +46,7 @@ Read-Only:
 - `compute` (Boolean) VMs can be placed here.
 - `secrets` (Boolean) Secrets can be stored here.
 - `storage` (Boolean) Buckets can be placed here.
+- `subnet_snat` (Boolean) `cloudminator_subnet` accepts `snat = false` here. Where this is false, subnets always have internet access. Null when the API does not report it.
 
 
 <a id="nestedatt--regions--zones"></a>
@@ -63,3 +64,4 @@ Read-Only:
 
 - `compute` (Boolean) VMs can be placed here.
 - `storage` (Boolean) Buckets can be placed here.
+- `subnet_snat` (Boolean) `cloudminator_subnet` accepts `snat = false` here. Where this is false, subnets always have internet access. Null when the API does not report it.

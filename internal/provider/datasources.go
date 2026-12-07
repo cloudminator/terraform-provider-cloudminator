@@ -19,14 +19,16 @@ func NewRegionsDataSource() datasource.DataSource { return &regionsDataSource{} 
 type regionsDataSource struct{ data *providerData }
 
 type capabilitiesModel struct {
-	Compute types.Bool `tfsdk:"compute"`
-	Storage types.Bool `tfsdk:"storage"`
+	Compute    types.Bool `tfsdk:"compute"`
+	Storage    types.Bool `tfsdk:"storage"`
+	SubnetSNAT types.Bool `tfsdk:"subnet_snat"`
 }
 
 type regionCapabilitiesModel struct {
-	Compute types.Bool `tfsdk:"compute"`
-	Storage types.Bool `tfsdk:"storage"`
-	Secrets types.Bool `tfsdk:"secrets"`
+	Compute    types.Bool `tfsdk:"compute"`
+	Storage    types.Bool `tfsdk:"storage"`
+	Secrets    types.Bool `tfsdk:"secrets"`
+	SubnetSNAT types.Bool `tfsdk:"subnet_snat"`
 }
 
 type zoneModel struct {
@@ -51,8 +53,9 @@ func capabilitiesSchema() schema.SingleNestedAttribute {
 		MarkdownDescription: "What can be hosted here.",
 		Computed:            true,
 		Attributes: map[string]schema.Attribute{
-			"compute": schema.BoolAttribute{Computed: true, MarkdownDescription: "VMs can be placed here."},
-			"storage": schema.BoolAttribute{Computed: true, MarkdownDescription: "Buckets can be placed here."},
+			"compute":     schema.BoolAttribute{Computed: true, MarkdownDescription: "VMs can be placed here."},
+			"storage":     schema.BoolAttribute{Computed: true, MarkdownDescription: "Buckets can be placed here."},
+			"subnet_snat": schema.BoolAttribute{Computed: true, MarkdownDescription: "`cloudminator_subnet` accepts `snat = false` here. Where this is false, subnets always have internet access. Null when the API does not report it."},
 		},
 	}
 }
@@ -97,7 +100,7 @@ func (d *regionsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 }
 
 func caps(c client.Capabilities) capabilitiesModel {
-	return capabilitiesModel{Compute: types.BoolValue(c.Compute), Storage: types.BoolValue(c.Storage)}
+	return capabilitiesModel{Compute: types.BoolValue(c.Compute), Storage: types.BoolValue(c.Storage), SubnetSNAT: types.BoolPointerValue(c.SubnetSNAT)}
 }
 
 func (d *regionsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, resp *datasource.ReadResponse) {
@@ -113,7 +116,7 @@ func (d *regionsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 			ID: types.StringValue(r.ID), Name: types.StringValue(r.Name), Location: types.StringValue(r.Location),
 			Capabilities: regionCapabilitiesModel{
 				Compute: types.BoolValue(r.Capabilities.Compute), Storage: types.BoolValue(r.Capabilities.Storage),
-				Secrets: types.BoolValue(r.Capabilities.Secrets),
+				Secrets: types.BoolValue(r.Capabilities.Secrets), SubnetSNAT: types.BoolPointerValue(r.Capabilities.SubnetSNAT),
 			},
 			Zones: []zoneModel{},
 		}

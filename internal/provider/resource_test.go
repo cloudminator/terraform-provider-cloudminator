@@ -275,6 +275,30 @@ func TestVMConfigValidation(t *testing.T) {
 	})
 }
 
+func TestRegionCapabilities(t *testing.T) {
+	cfg := func(url string) string { return providerBlock(url) + `data "cloudminator_regions" "all" {}` }
+	old := func(f *fakePlatform) {
+		f.regions = []map[string]any{{"id": "eu-central-1", "capabilities": map[string]any{"compute": true}}}
+	}
+	const snat = "regions.%d.capabilities.subnet_snat"
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(newFakePlatform(t, withCatalog).URL),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("data.cloudminator_regions.all", fmt.Sprintf(snat, 0), "true"),
+					resource.TestCheckResourceAttr("data.cloudminator_regions.all", fmt.Sprintf(snat, 1), "false"),
+				),
+			},
+			{
+				Config: cfg(newFakePlatform(t, old).URL),
+				Check:  resource.TestCheckNoResourceAttr("data.cloudminator_regions.all", fmt.Sprintf(snat, 0)),
+			},
+		},
+	})
+}
+
 func TestSecretLifecycle(t *testing.T) {
 	srv := newFakePlatform(t)
 	cfg := func(region, password string) string {

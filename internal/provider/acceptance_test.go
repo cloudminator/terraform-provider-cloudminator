@@ -78,7 +78,7 @@ resource "cloudminator_bucket_key" "k" {
 	})
 }
 
-func TestAccNetworkAndSecret(t *testing.T) {
+func TestAccNetwork(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testProviderFactories,
@@ -87,16 +87,25 @@ func TestAccNetworkAndSecret(t *testing.T) {
 data "cloudminator_regions" "all" {}
 
 locals {
-  region = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.compute && r.capabilities.secrets][0]
+  region           = [for r in data.cloudminator_regions.all.regions : r if r.capabilities.compute][0]
+  can_disable_snat = local.region.capabilities.subnet_snat != false
 }
 resource "cloudminator_vpc" "v" {
   name   = "tfacc"
-  region = local.region
+  region = local.region.id
 }
 resource "cloudminator_subnet" "s" {
   name   = "tfacc"
   vpc_id = cloudminator_vpc.v.id
-  snat   = false
+  snat   = !local.can_disable_snat
+  dhcp   = false
+}
+resource "cloudminator_vm" "fixed" {
+  name      = "tfacc-fixed"
+  image     = "debian-13"
+  size      = "2c-4g"
+  subnet_id = cloudminator_subnet.s.id
+  fixed_ip  = cidrhost(cloudminator_subnet.s.cidr, 5)
 }
 resource "cloudminator_firewall" "https" {
   name      = "https"
@@ -104,17 +113,30 @@ resource "cloudminator_firewall" "https" {
   protocol  = "tcp"
   port      = "443"
 }
-resource "cloudminator_secret" "s" {
-  name   = "tfacc"
-  region = local.region
-  data   = { password = "not-a-real-secret" }
-}
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttrSet("cloudminator_vpc.v", "cidr"),
-				resource.TestCheckResourceAttr("cloudminator_subnet.s", "snat", "false"),
-				resource.TestCheckResourceAttrSet("cloudminator_secret.s", "path"),
+				resource.TestCheckResourceAttr("cloudminator_subnet.s", "dhcp", "false"),
 			),
+		}},
+	})
+}
+
+func TestAccSecret(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{{
+			Config: `
+data "cloudminator_regions" "all" {}
+
+resource "cloudminator_secret" "s" {
+  name   = "tfacc"
+  region = [for r in data.cloudminator_regions.all.regions : r.id if r.capabilities.secrets][0]
+  data   = { password = "not-a-real-secret" }
+}
+`,
+			Check: resource.TestCheckResourceAttrSet("cloudminator_secret.s", "path"),
 		}},
 	})
 }
@@ -179,6 +201,35 @@ resource "cloudminator_vm" "vm" {
 				ResourceName:            vm,
 				ImportState:             true,
 				ImportStateIdFunc:       importID(vm),
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"timeouts"},
+			},
+		},
+	})
+}
+
+// Leaves the project's default network behind.
+func TestAccVMDefaultNetwork(t *testing.T) {
+	cfg := func(tag string) string {
+		return fmt.Sprintf(`
+resource "cloudminator_vm" "v" {
+  name  = "tfacc-default-network"
+  image = "debian-13"
+  size  = "2c-4g"
+  tags  = { purpose = %q }
+}
+`, tag)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: cfg("one"), Check: resource.TestCheckResourceAttrSet("cloudminator_vm.v", "subnet_id")},
+			{Config: cfg("two"), Check: resource.TestCheckResourceAttrSet("cloudminator_vm.v", "subnet_id")},
+			{
+				ResourceName:            "cloudminator_vm.v",
+				ImportState:             true,
+				ImportStateIdFunc:       importID("cloudminator_vm.v"),
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"timeouts"},
 			},

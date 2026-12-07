@@ -198,6 +198,8 @@ type Capabilities struct {
 	Storage bool `json:"storage"`
 	// Secrets is reported for regions only.
 	Secrets bool `json:"secrets"`
+	// SubnetSNAT: subnets can be created with snat=false. nil when the API doesn't say.
+	SubnetSNAT *bool `json:"subnetSnat"`
 }
 
 // Zone is one availability zone.

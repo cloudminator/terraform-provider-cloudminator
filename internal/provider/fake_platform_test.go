@@ -26,6 +26,9 @@ type fakePlatform struct {
 
 	// noDefaultNetwork: a VM created without a subnet stays without one.
 	noDefaultNetwork bool
+	// regions and images are the public catalogs. An empty one answers 404.
+	regions []map[string]any
+	images  []string
 }
 
 func newFakePlatform(t *testing.T, opts ...func(*fakePlatform)) *httptest.Server {
@@ -40,6 +43,16 @@ func newFakePlatform(t *testing.T, opts ...func(*fakePlatform)) *httptest.Server
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// withCatalog offers two regions; only eu-central-1 can turn SNAT off.
+func withCatalog(f *fakePlatform) {
+	region := func(id string, snat bool) map[string]any {
+		caps := map[string]any{"compute": true, "storage": true, "subnetSnat": snat}
+		return map[string]any{"id": id, "capabilities": caps, "zones": []any{map[string]any{"id": id + "a", "capabilities": caps}}}
+	}
+	f.regions = []map[string]any{region("eu-central-1", true), region("eu-north-1", false)}
+	f.images = []string{"debian-13", "debian-12"}
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -129,6 +142,18 @@ func (f *fakePlatform) place(org, project string, spec, observed map[string]any)
 func (f *fakePlatform) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if r.URL.Path == "/v1/regions" && f.regions != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"regions": f.regions})
+		return
+	}
+	if r.URL.Path == "/v1/images" && f.images != nil {
+		images := []map[string]string{}
+		for _, id := range f.images {
+			images = append(images, map[string]string{"id": id})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"images": images})
+		return
+	}
 	if r.Header.Get("Authorization") != "Bearer cm_test" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no principal"})
 		return
@@ -146,6 +171,16 @@ func (f *fakePlatform) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(raw, &body)
 	}
 
+	if len(parts) == 4 && r.Method == http.MethodGet {
+		items := []any{}
+		for p, env := range f.items {
+			if strings.HasPrefix(p, base+"/") {
+				items = append(items, env)
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"items": items})
+		return
+	}
 	if len(parts) == 4 && r.Method == http.MethodPost {
 		if p, ok := f.createdBy[r.Header.Get("Idempotency-Key")]; ok && r.Header.Get("Idempotency-Key") != "" {
 			w.Header().Set("Idempotent-Replayed", "true")
