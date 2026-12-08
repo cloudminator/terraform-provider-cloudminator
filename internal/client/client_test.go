@@ -81,6 +81,35 @@ func TestGetRetriesTransientFailures(t *testing.T) {
 	}
 }
 
+// A default network that is still being removed makes the API answer 409 for a moment.
+func TestConflictThatPassesIsRetried(t *testing.T) {
+	for msg, want := range map[string]int{
+		"the project's default network is still being removed; try again in a moment": 2,
+		"this project still has resources":                                            1,
+	} {
+		calls := 0
+		c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			if calls++; calls == 1 {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = io.WriteString(w, `{"error":"`+msg+`"}`)
+			}
+		})
+		err := c.DeleteProject(context.Background(), "acme", "app")
+		if calls != want || (err == nil) != (want == 2) {
+			t.Errorf("%q: calls=%d err=%v", msg, calls, err)
+		}
+	}
+}
+
+func TestFlavorPriceCanBeAFraction(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"flavors":[{"id":"cm.small","priceHourCents":2.75}]}`)
+	})
+	if f, err := c.ListFlavors(context.Background()); err != nil || f[0].PriceHourCents != 2.75 {
+		t.Fatalf("flavors=%v err=%v", f, err)
+	}
+}
+
 func TestPlainPostIsNotRetried(t *testing.T) {
 	calls := 0
 	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {

@@ -25,8 +25,8 @@ type Client struct {
 	userAgent  string
 	httpClient *http.Client
 
-	// MaxRetries bounds retries of transient failures (429, 502, 503, 504 and
-	// transport errors). RetryWait is the base backoff.
+	// MaxRetries bounds retries of transient failures (429, 502, 503, 504,
+	// transport errors and a 409 that passes). RetryWait is the base backoff.
 	MaxRetries int
 	RetryWait  time.Duration
 }
@@ -167,9 +167,11 @@ func (c *Client) send(ctx context.Context, r request, payload []byte) (err error
 		case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 			return ae, true
 		case http.StatusConflict:
-			// An earlier attempt with the same Idempotency-Key is still being
-			// processed; retrying replays its result once it lands.
-			return ae, r.retryUnsafe && strings.Contains(ae.Message, "in progress")
+			// "in progress": an earlier attempt with the same Idempotency-Key is still being
+			// processed; retrying replays its result once it lands. "try again in a moment":
+			// a default network is still being removed.
+			return ae, r.retryUnsafe && strings.Contains(ae.Message, "in progress") ||
+				strings.Contains(ae.Message, "try again in a moment")
 		}
 		return ae, false
 	}

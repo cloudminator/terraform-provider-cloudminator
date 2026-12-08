@@ -107,12 +107,15 @@ and run `make install`.
 
 ## Releasing
 
-1. Update `CHANGELOG.md`.
-2. Push a tag `vX.Y.Z` on `main` (a human step).
-3. `.github/workflows/release.yml` runs GoReleaser: zips per OS/arch, `SHA256SUMS` and its
+1. Run `make contract` against the production API. If it changes
+   `internal/contract/openapi.public.json`, merge that first: the vendored contract must be
+   the one the API serves.
+2. Update `CHANGELOG.md`.
+3. Push a tag `vX.Y.Z` on `main` (a human step).
+4. `.github/workflows/release.yml` runs GoReleaser: zips per OS/arch, `SHA256SUMS` and its
    detached GPG signature (key `3C76B25E1C84D51EB50055563703FE4226A42291`, from the
    `GPG_PRIVATE_KEY` / `PASSPHRASE` repository secrets), and the registry manifest.
-4. First release only: add the provider at registry.terraform.io (with the public key) and
+5. First release only: add the provider at registry.terraform.io (with the public key) and
    submit it to the OpenTofu registry. Later releases are picked up automatically.
 
 ## License

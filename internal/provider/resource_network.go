@@ -22,6 +22,7 @@ var (
 	_ resource.Resource                = &vpcResource{}
 	_ resource.ResourceWithConfigure   = &vpcResource{}
 	_ resource.ResourceWithImportState = &vpcResource{}
+	_ resource.ResourceWithModifyPlan  = &vpcResource{}
 )
 
 // NewVPCResource is the cloudminator_vpc factory.
@@ -64,7 +65,7 @@ func (r *vpcResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp
 				PlanModifiers:       u.str("name"),
 			},
 			"tags": tagsAttr(u),
-			"cidr": optionalComputedString(u, "cidr", "IPv4 range. Omit to have the platform allocate one."),
+			"cidr": optionalComputedString(u, "cidr", "IPv4 range, e.g. `10.0.0.0/22`. Omit to have the platform allocate one."),
 			"region": schema.StringAttribute{
 				MarkdownDescription: "Region id (see `cloudminator_regions`).",
 				Required:            true,
@@ -187,6 +188,7 @@ var (
 	_ resource.Resource                = &subnetResource{}
 	_ resource.ResourceWithConfigure   = &subnetResource{}
 	_ resource.ResourceWithImportState = &subnetResource{}
+	_ resource.ResourceWithModifyPlan  = &subnetResource{}
 )
 
 // NewSubnetResource is the cloudminator_subnet factory.
@@ -237,21 +239,23 @@ func (r *subnetResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				PlanModifiers:       u.str("vpc_id"),
 			},
 			"cidr":    optionalComputedString(u, "cidr", "IPv4 range within the VPC. Omit to allocate a /24."),
-			"gateway": optionalComputedString(u, "gateway", "Gateway address. Defaults to the first host of the range."),
+			"gateway": optionalComputedString(u, "gateway", "Gateway address: a host address inside the range and, with DHCP on, outside the DHCP pool. Defaults to the first host of the range."),
 			"snat": schema.BoolAttribute{
 				MarkdownDescription: "Give VMs on the subnet outbound internet access through shared NAT. Defaults to `true`. " +
-					"`eu-west-1` does not support `false`: VMs there keep outbound access, so do not rely on it for isolation.",
+					"`false` is only possible in regions whose `subnet_snat` capability is true (see `cloudminator_regions`).",
 				Optional:      true,
 				Computed:      true,
 				Default:       booldefault.StaticBool(true),
 				PlanModifiers: u.boolean("snat"),
 			},
 			"dhcp": schema.BoolAttribute{
-				MarkdownDescription: "Serve DHCP on the subnet. Defaults to `true`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(true),
-				PlanModifiers:       u.boolean("dhcp"),
+				MarkdownDescription: "Serve DHCP on the subnet. Defaults to `true`, which needs a /28 or larger. " +
+					"With `false`, every VM on the subnet needs a `fixed_ip`. It can't be turned off while a VM gets its address from DHCP, " +
+					"nor on while a VM has a fixed address in the DHCP pool (`.10`–`.250` of a /24).",
+				Optional:      true,
+				Computed:      true,
+				Default:       booldefault.StaticBool(true),
+				PlanModifiers: u.boolean("dhcp"),
 			},
 			"phase": phaseAttr(),
 		},

@@ -29,7 +29,7 @@ resource "cloudminator_vpc" "main" {
 
 ### Optional
 
-- `cidr` (String) IPv4 range. Omit to have the platform allocate one.
+- `cidr` (String) IPv4 range, e.g. `10.0.0.0/22`. Omit to have the platform allocate one.
 - `org` (String) Organization slug. Defaults to the provider's `org`. Changing it forces a new resource.
 - `project` (String) Project slug. Defaults to the provider's `project` (or `default`). Changing it forces a new resource.
 - `tags` (Map of String) Key/value tags. Used by attribute-based access control, so a change can be denied if the new tags fall outside the caller's scope.

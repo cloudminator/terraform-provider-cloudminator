@@ -108,6 +108,15 @@ func GetResource[S any](ctx context.Context, c *Client, org, project, kind, id s
 	return out, err
 }
 
+// ListResources GETs all resources of a kind in a project.
+func ListResources[S any](ctx context.Context, c *Client, org, project, kind string) ([]Envelope[S], error) {
+	var out struct {
+		Items []Envelope[S] `json:"items"`
+	}
+	err := c.Get(ctx, kindPath(org, project, kind), &out)
+	return out.Items, err
+}
+
 // DeleteResource DELETEs one resource (async: 202, record removed later).
 func DeleteResource(ctx context.Context, c *Client, org, project, kind, id string) error {
 	return c.Delete(ctx, itemPath(org, project, kind, id))

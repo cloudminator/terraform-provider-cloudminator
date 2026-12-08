@@ -52,6 +52,7 @@ type providerData struct {
 	client  *client.Client
 	org     string
 	project string
+	lookups lookups
 }
 
 func (p *cloudminatorProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
